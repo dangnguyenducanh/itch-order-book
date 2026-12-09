@@ -12,6 +12,7 @@
 
 #include "builders.hpp"
 #include "itch/book.hpp"
+#include "itch/flat_map.hpp"
 #include "itch/ref_book.hpp"
 
 using namespace itch;
@@ -31,6 +32,11 @@ Books<> make_book<Books<>>() {
 template <>
 Books<BinarySearch> make_book<Books<BinarySearch>>() {
   return Books<BinarySearch>(10, 16);
+}
+using FlatBooks = Books<LinearScan, true, FlatMap<true>>;
+template <>
+FlatBooks make_book<FlatBooks>() {
+  return FlatBooks(10, 16);
 }
 template <>
 RefBooks make_book<RefBooks>() {
@@ -58,7 +64,7 @@ class BookTest : public ::testing::Test {
   B b = make_book<B>();
 };
 
-using BookTypes = ::testing::Types<Books<>, Books<BinarySearch>, RefBooks>;
+using BookTypes = ::testing::Types<Books<>, Books<BinarySearch>, FlatBooks, RefBooks>;
 TYPED_TEST_SUITE(BookTest, BookTypes);
 
 }  // namespace

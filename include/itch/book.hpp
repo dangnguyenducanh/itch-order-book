@@ -60,7 +60,7 @@ struct BinarySearch {
   }
 };
 
-template <class Scan = LinearScan, bool kStats = true>
+template <class Scan = LinearScan, bool kStats = true, class Map = OrderMap<kStats>>
 class Books {
  public:
   static constexpr size_t kLocates = size_t(1) << 16;  // locate is a 16-bit field
@@ -111,7 +111,7 @@ class Books {
 
   // E, C and X: take `shares` off the order. When none remain the order and its slot are gone.
   void reduce(uint16_t locate, uint64_t ref, uint32_t shares) {
-    Order* o = map_find(ref);
+    auto* o = map_find(ref);
     if (!o) {
       ++counters.unknown_ref;
       return;
@@ -135,7 +135,7 @@ class Books {
   }
 
   void remove(uint16_t locate, uint64_t ref) {
-    Order* o = map_find(ref);
+    auto* o = map_find(ref);
     if (!o) {
       ++counters.unknown_ref;
       return;
@@ -152,7 +152,7 @@ class Books {
   // U: the old order disappears completely, then an order with the replacement ref, size and price takes its place.
   // Erase first, so a replace that reuses the same ref number also works.
   void replace(uint16_t locate, uint64_t ref, uint64_t new_ref, uint32_t shares, uint32_t price) {
-    Order* o = map_find(ref);
+    auto* o = map_find(ref);
     if (!o) {
       ++counters.unknown_ref;
       return;
@@ -193,9 +193,9 @@ class Books {
     return true;
   }
   bool find_order(uint64_t ref, Order& out) const {
-    const Order* o = map_.find(ref);
+    const auto* o = map_.find(ref);
     if (!o) return false;
-    out = *o;
+    out = Order{ref, o->price, o->shares, o->locate, o->side};  // the flat map keeps no ref inside the entry
     return true;
   }
   template <class F>
@@ -312,9 +312,9 @@ class Books {
   }
 
   // Order map calls, wrapped only so the profile build (-DITCH_SECTIONS) can time them as section 1.
-  Order* map_find(uint64_t ref) {
+  auto* map_find(uint64_t ref) {
     ITCH_SEC_BEGIN(1);
-    Order* o = map_.find(ref);
+    auto* o = map_.find(ref);
     ITCH_SEC_END(1);
     return o;
   }
@@ -324,14 +324,15 @@ class Books {
     ITCH_SEC_END(1);
     return r;
   }
-  void map_erase(Order* o) {
+  template <class Slot>
+  void map_erase(Slot* o) {
     ITCH_SEC_BEGIN(1);
     map_.erase(o);
     ITCH_SEC_END(1);
   }
 
   size_t reserve_;
-  OrderMap<kStats> map_;
+  Map map_;
   std::vector<Book> books_;
 };
 

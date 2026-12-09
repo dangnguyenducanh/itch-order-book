@@ -28,10 +28,15 @@
 #include "itch/alloc_counter.hpp"
 #include "itch/book.hpp"
 #include "itch/count.hpp"
+#include "itch/flat_map.hpp"
 #include "itch/json.hpp"
 #include "itch/reader.hpp"
 #include "itch/ref_book.hpp"
 #include "itch/timing.hpp"
+
+#ifdef ITCH_CALLGRIND
+#include <valgrind/callgrind.h>
+#endif
 
 using namespace itch;
 using clk = std::chrono::steady_clock;
@@ -41,9 +46,10 @@ namespace {
 struct Args {
   std::string file, variant, mode = "throughput", json, hist_csv;
   uint64_t limit = UINT64_MAX;
-  unsigned map_bits = 23;
+  unsigned map_bits = 0;  // 0 = the variant's default: 23 for the hash map (8.4M slots), 29 for the flat array (537M entries)
   size_t level_reserve = 4096;
   bool fingerprint = false;
+  uint64_t profile_from = 0;  // itch_bench_callgrind only: start callgrind instrumentation at this message number
 };
 
 [[noreturn]] void usage() {
@@ -69,6 +75,7 @@ Args parse_args(int argc, char** argv) {
     else if (s == "--map-bits") a.map_bits = unsigned(std::strtoul(next(), nullptr, 10));
     else if (s == "--level-reserve") a.level_reserve = std::strtoull(next(), nullptr, 10);
     else if (s == "--fingerprint") a.fingerprint = true;
+    else if (s == "--profile-from") a.profile_from = std::strtoull(next(), nullptr, 10);
     else if (!s.empty() && s[0] == '-') usage();
     else a.file = s;
   }
@@ -202,6 +209,23 @@ Measured measure(const Args& a, const MappedFile& f, H& h) {
       }
     }, a.limit);
     m.wall_s = std::chrono::duration<double>(clk::now() - t0).count();
+  } else if (a.profile_from) {
+#ifdef ITCH_CALLGRIND
+    // Callgrind runs with --instr-atstart=no: the book is built up at near-native speed from message 1, and only the
+    // messages from profile_from to limit are instrumented, so the profile shows a deep midday book, not the quiet
+    // pre-market. The counter below exists only in this build.
+    uint64_t n = 0;
+    const auto t0 = clk::now();
+    m.walk = walk(f, [&](const char* p, uint16_t len) {
+      if (++n == a.profile_from) CALLGRIND_START_INSTRUMENTATION;
+      h(p, len);
+    }, a.limit);
+    CALLGRIND_STOP_INSTRUMENTATION;
+    CALLGRIND_DUMP_STATS;
+    m.wall_s = std::chrono::duration<double>(clk::now() - t0).count();
+#else
+    throw std::runtime_error("--profile-from needs the itch_bench_callgrind build");
+#endif
   } else {
     const auto t0 = clk::now();
     m.walk = walk(f, [&](const char* p, uint16_t len) { h(p, len); }, a.limit);
@@ -344,7 +368,8 @@ void print_sections(Json& j) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const Args a = parse_args(argc, argv);
+  Args a = parse_args(argc, argv);
+  if (a.map_bits == 0) a.map_bits = a.variant == "flat" ? 29 : 23;
   try {
     MappedFile f(a.file);
     [[maybe_unused]] auto none = [](Json&) {};
@@ -369,6 +394,10 @@ int main(int argc, char** argv) {
     }
     if (a.variant == "fast") {
       BookRun<Books<LinearScan, true>> h(a.map_bits, a.level_reserve);
+      return go(h);
+    }
+    if (a.variant == "flat") {
+      BookRun<Books<LinearScan, true, FlatMap<true>>> h(a.map_bits, a.level_reserve);
       return go(h);
     }
     if (a.variant == "binsearch") {

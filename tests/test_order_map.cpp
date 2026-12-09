@@ -178,3 +178,44 @@ TEST(OrderMap, StatsCountProbesAndPeakSize) {
   EXPECT_EQ(m.stats().peak_size, 3u);
   EXPECT_EQ(m.size(), 2u);
 }
+
+// ---- FlatMap (ablation V6): entry r is ref r ---------------------------------------------------------------
+
+#include "itch/flat_map.hpp"
+
+TEST(FlatMap, InsertFindEraseAndTheLimits) {
+  FlatMap<> m(10);  // 1024 entries
+  EXPECT_EQ(m.find(5), nullptr);
+  EXPECT_EQ(m.insert(Order{5, 1234, 100, 7, 'S'}), Insert::kOk);
+  FlatEntry* e = m.find(5);
+  ASSERT_NE(e, nullptr);
+  EXPECT_EQ(e->price, 1234u);
+  EXPECT_EQ(e->shares, 100u);
+  EXPECT_EQ(e->locate, 7);
+  EXPECT_EQ(e->side, 'S');
+  EXPECT_EQ(m.insert(Order{5, 1, 1, 1, 'B'}), Insert::kDuplicate);
+  EXPECT_EQ(e->price, 1234u) << "a duplicate must not overwrite the first order";
+  EXPECT_EQ(m.insert(Order{1024, 1, 1, 1, 'B'}), Insert::kFull) << "a ref past the array stops the run";
+  EXPECT_EQ(m.insert(Order{kEmptyRef, 1, 1, 1, 'B'}), Insert::kBadRef);
+  EXPECT_EQ(m.find(1 << 20), nullptr);
+  EXPECT_EQ(m.size(), 1u);
+  m.erase(e);
+  EXPECT_EQ(m.find(5), nullptr);
+  EXPECT_EQ(m.size(), 0u);
+  EXPECT_EQ(m.insert(Order{5, 9, 9, 9, 'B'}), Insert::kOk) << "an erased entry can be reused";
+}
+
+TEST(FlatMap, ForEachVisitsEveryLiveOrderWithItsRef) {
+  FlatMap<> m(8);
+  m.insert(Order{3, 30, 3, 1, 'B'});
+  m.insert(Order{200, 20, 2, 2, 'S'});
+  m.erase(m.find(3));
+  m.insert(Order{17, 10, 1, 3, 'B'});
+  uint64_t refs = 0, n = 0;
+  m.for_each([&](const Order& o) {
+    refs += o.ref;
+    ++n;
+  });
+  EXPECT_EQ(n, 2u);
+  EXPECT_EQ(refs, 217u);
+}

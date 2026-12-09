@@ -47,6 +47,16 @@ add_executable(itch_bench_sections src/itch_bench.cpp)
 target_compile_definitions(itch_bench_sections PRIVATE ITCH_SECTIONS)
 target_link_libraries(itch_bench_sections PRIVATE itch_core itch_alloc_counter)
 
+# Callgrind build: same program with client requests that switch instrumentation on at a chosen message (needs the
+# valgrind headers, found under CMAKE_PREFIX_PATH or the system include path; skipped when they are missing).
+find_path(VALGRIND_INCLUDE_DIR valgrind/callgrind.h)
+if(VALGRIND_INCLUDE_DIR)
+  add_executable(itch_bench_callgrind src/itch_bench.cpp)
+  target_compile_definitions(itch_bench_callgrind PRIVATE ITCH_CALLGRIND)
+  target_include_directories(itch_bench_callgrind PRIVATE ${VALGRIND_INCLUDE_DIR})
+  target_link_libraries(itch_bench_callgrind PRIVATE itch_core itch_alloc_counter)
+endif()
+
 # GoogleTest and Google Benchmark: use installed copies (CMAKE_PREFIX_PATH), else download the same versions.
 include(FetchContent)
 find_package(GTest QUIET)

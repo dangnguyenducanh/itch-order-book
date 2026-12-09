@@ -1,0 +1,110 @@
+{
+  "bytes": 314608616,
+  "end_of_session": false,
+  "frame_length_mismatches": 0,
+  "last_system_event": "S",
+  "last_type": "I",
+  "max_locate": 8713,
+  "max_ref": 10270796,
+  "total": 10000000,
+  "truncated": false,
+  "types": {
+    "A": {
+      "count": 3666936,
+      "sum_locate": 17169624346,
+      "sum_price": 2635007318272,
+      "sum_ref": 14620632684020,
+      "sum_shares": 3405438324,
+      "sum_timestamp": 4344813139387671699
+    },
+    "C": {
+      "count": 1,
+      "sum_locate": 6789,
+      "sum_price": 710500,
+      "sum_ref": 5443991,
+      "sum_shares": 100,
+      "sum_timestamp": 31389296450045
+    },
+    "D": {
+      "count": 3545789,
+      "sum_locate": 16673148240,
+      "sum_ref": 13873541085245,
+      "sum_timestamp": 666642159090565033
+    },
+    "E": {
+      "count": 42671,
+      "sum_locate": 174475456,
+      "sum_ref": 235520301777,
+      "sum_shares": 10019805,
+      "sum_timestamp": 1270240308978549621
+    },
+    "F": {
+      "count": 245915,
+      "sum_locate": 1078544143,
+      "sum_price": 24635541279486,
+      "sum_ref": 1808513820879,
+      "sum_shares": 84957934,
+      "sum_timestamp": 8156457731513942378
+    },
+    "H": {
+      "count": 8716,
+      "sum_locate": 37970632,
+      "sum_timestamp": 98687413303117998
+    },
+    "I": {
+      "count": 749118,
+      "sum_locate": 3263422084,
+      "sum_timestamp": 7112888735171730291
+    },
+    "L": {
+      "count": 193722,
+      "sum_locate": 843488940,
+      "sum_timestamp": 2195137202194613230
+    },
+    "P": {
+      "count": 13021,
+      "sum_locate": 38423588,
+      "sum_price": 22693064482,
+      "sum_ref": 0,
+      "sum_shares": 3952881,
+      "sum_timestamp": 395234907665800003
+    },
+    "R": {
+      "count": 8714,
+      "sum_locate": 37963876,
+      "sum_timestamp": 98600843425522551
+    },
+    "S": {
+      "count": 2,
+      "sum_locate": 0,
+      "sum_timestamp": 25439687942263
+    },
+    "U": {
+      "count": 449014,
+      "sum_locate": 2039094021,
+      "sum_new_ref": 1981267281708,
+      "sum_price": 584927003458,
+      "sum_ref": 1946662241700,
+      "sum_shares": 225663676,
+      "sum_timestamp": 12199965732874233754
+    },
+    "V": {
+      "count": 1,
+      "sum_locate": 0,
+      "sum_timestamp": 25204318806392
+    },
+    "X": {
+      "count": 1067667,
+      "sum_locate": 5509292626,
+      "sum_ref": 3381027343715,
+      "sum_shares": 313735039,
+      "sum_timestamp": 7442374321926931635
+    },
+    "Y": {
+      "count": 8713,
+      "sum_locate": 37962541,
+      "sum_timestamp": 98615037783169595
+    }
+  },
+  "unknown_types": 0
+}

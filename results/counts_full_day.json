@@ -1,0 +1,68 @@
+{
+  "bytes": 11245883092,
+  "end_of_session": false,
+  "frame_length_mismatches": 0,
+  "last_system_event": "C",
+  "last_type": "S",
+  "max_locate": 8713,
+  "max_ref": 329176641,
+  "total": 368366634,
+  "truncated": false,
+  "types": {
+    "A": {
+      "count": 162970455
+    },
+    "B": {
+      "count": 116
+    },
+    "C": {
+      "count": 158886
+    },
+    "D": {
+      "count": 158273361
+    },
+    "E": {
+      "count": 8096995
+    },
+    "F": {
+      "count": 1725898
+    },
+    "H": {
+      "count": 8805
+    },
+    "I": {
+      "count": 3684511
+    },
+    "J": {
+      "count": 62
+    },
+    "L": {
+      "count": 193769
+    },
+    "P": {
+      "count": 1326184
+    },
+    "Q": {
+      "count": 17430
+    },
+    "R": {
+      "count": 8714
+    },
+    "S": {
+      "count": 6
+    },
+    "U": {
+      "count": 27222746
+    },
+    "V": {
+      "count": 1
+    },
+    "X": {
+      "count": 4669874
+    },
+    "Y": {
+      "count": 8821
+    }
+  },
+  "unknown_types": 0
+}

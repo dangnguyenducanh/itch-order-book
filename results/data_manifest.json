@@ -1,0 +1,9 @@
+{
+  "url": "https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/01302019.NASDAQ_ITCH50.gz",
+  "prepared_utc": "2026-12-09T16:43:27Z",
+  "gz_bytes": 4764426091,
+  "gz_check": "pigz -dc exit 0 (gzip CRC32 + ISIZE verified)",
+  "raw_file": "data/01302019.NASDAQ_ITCH50",
+  "raw_bytes": 11245883092,
+  "raw_sha256": "1d0972ffc25b35902ccc3f9069aae517da56903d5795f872902b8697315f30c3"
+}

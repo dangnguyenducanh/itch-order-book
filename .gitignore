@@ -1,0 +1,24 @@
+# data (NASDAQ proprietary; never commit)
+data/
+*.NASDAQ_ITCH50
+*.NASDAQ_ITCH50.gz
+*.gz
+*.zip
+*.parquet
+*.hdf5
+*.npy
+*.npz
+
+# build and run outputs
+build/
+build-*/
+logs/
+third_party/
+callgrind.out.*
+gmon.out
+
+# python / misc
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
+.env

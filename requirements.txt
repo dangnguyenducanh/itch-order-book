@@ -1,0 +1,7 @@
+# Python side: cross-check parser, plots, tests. Versions as installed in the dev env.
+# C++ side (not pip): CMake >= 3.20, Ninja, a C++20 compiler (GCC 13 used), GoogleTest 1.18, Google Benchmark 1.10
+# (found via CMAKE_PREFIX_PATH, else CMake FetchContent), valgrind (callgrind), pigz, curl.
+numpy==2.4.6
+matplotlib==3.11.2
+pytest==9.2.0
+yfinance==1.8.0

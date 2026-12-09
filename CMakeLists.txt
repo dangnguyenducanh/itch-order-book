@@ -47,6 +47,11 @@ add_executable(itch_bench_sections src/itch_bench.cpp)
 target_compile_definitions(itch_bench_sections PRIVATE ITCH_SECTIONS)
 target_link_libraries(itch_bench_sections PRIVATE itch_core itch_alloc_counter)
 
+# Same benchmark with write-intent prefetch (prefetchw) for the order slot: failed attempt 2 in PERF_LOG.md.
+add_executable(itch_bench_pfw src/itch_bench.cpp)
+target_compile_definitions(itch_bench_pfw PRIVATE ITCH_PF_RW=1)
+target_link_libraries(itch_bench_pfw PRIVATE itch_core itch_alloc_counter)
+
 # Callgrind build: same program with client requests that switch instrumentation on at a chosen message (needs the
 # valgrind headers, found under CMAKE_PREFIX_PATH or the system include path; skipped when they are missing).
 find_path(VALGRIND_INCLUDE_DIR valgrind/callgrind.h)

@@ -5,7 +5,8 @@
         --run V4_fast:build-perf/itch_bench_final:fast:throughput \
         --run V4_fast:build-perf/itch_bench_final:fast:latency  ...
 
-Each --run is NAME:BINARY:VARIANT:MODE. Interleaved means: rep 1 runs every configuration once in the order given,
+Each --run is NAME:BINARY:VARIANT:MODE or NAME:BINARY:VARIANT:MODE:EXTRA where EXTRA is a space separated list of
+extra itch_bench arguments for that run only (for example "--lookahead 0"). Interleaved means: rep 1 runs every configuration once in the order given,
 then rep 2, and so on (A B C A B C ...), so slow drift of the host hits every configuration alike (SPEC 3.4).
 Before each run the page cache is topped up with `cat` if less than 97% of the file is resident (the host evicts
 pages quickly); the resident share seen by the program itself is in every rep as file_resident_pct_start.
@@ -78,8 +79,8 @@ def main():
 
     runs = []
     for spec in a.run:
-        name, binary, variant, mode = spec.split(":")
-        runs.append({"name": name, "binary": binary, "variant": variant, "mode": mode})
+        name, binary, variant, mode, *rest = spec.split(":")
+        runs.append({"name": name, "binary": binary, "variant": variant, "mode": mode, "extra": rest[0] if rest else ""})
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     if a.hist_dir:
         os.makedirs(a.hist_dir, exist_ok=True)
@@ -101,7 +102,7 @@ def main():
                 cmd += ["--limit", str(a.limit)]
             if hist:
                 cmd += ["--hist-csv", hist]
-            cmd += a.extra.split()
+            cmd += a.extra.split() + r["extra"].split()
             p = subprocess.run(cmd, env=env, capture_output=True, text=True)
             if p.returncode != 0:
                 print("FAILED:", p.stderr[-500:], flush=True)

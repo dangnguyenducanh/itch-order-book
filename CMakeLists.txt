@@ -1,0 +1,57 @@
+cmake_minimum_required(VERSION 3.20)
+project(itch_order_book CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# -O3 -march=native: the numbers in the README are for the CPU they were measured on (no AVX-512 code anywhere).
+# -g keeps symbols so callgrind can attribute cost to source lines; it does not change the generated code.
+set(CMAKE_CXX_FLAGS_RELEASE "-O3 -march=native -g -DNDEBUG")
+add_compile_options(-Wall -Wextra)
+
+option(ITCH_SANITIZE "build with AddressSanitizer + UBSan" OFF)
+option(ITCH_GPROF "build with -pg for gprof" OFF)
+if(ITCH_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+if(ITCH_GPROF)
+  add_compile_options(-pg)
+  add_link_options(-pg)
+endif()
+
+# Header-only core: everything in include/itch is inline.
+add_library(itch_core INTERFACE)
+target_include_directories(itch_core INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_executable(itch_count src/itch_count.cpp)
+target_link_libraries(itch_count PRIVATE itch_core)
+
+# GoogleTest and Google Benchmark: use installed copies (CMAKE_PREFIX_PATH), else download the same versions.
+include(FetchContent)
+find_package(GTest QUIET)
+if(NOT GTest_FOUND)
+  FetchContent_Declare(googletest URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.tar.gz)
+  FetchContent_MakeAvailable(googletest)
+endif()
+find_package(benchmark QUIET)
+if(NOT benchmark_FOUND)
+  set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(benchmark URL https://github.com/google/benchmark/archive/refs/tags/v1.9.4.tar.gz)
+  FetchContent_MakeAvailable(benchmark)
+endif()
+
+enable_testing()
+add_executable(test_messages tests/test_messages.cpp)
+target_link_libraries(test_messages PRIVATE itch_core GTest::gtest_main)
+# add_test, not gtest_discover_tests: discovery runs the binary at build time, which crashed under ASan when
+# launched from cmake -P on this host (the binary itself passes). One ctest entry per executable is enough.
+add_test(NAME test_messages COMMAND test_messages)
+
+add_executable(micro_bench bench/micro_bench.cpp)
+target_link_libraries(micro_bench PRIVATE itch_core benchmark::benchmark benchmark::benchmark_main)

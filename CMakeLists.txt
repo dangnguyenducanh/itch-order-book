@@ -39,6 +39,14 @@ target_link_libraries(itch_alloc_counter PUBLIC itch_core)
 add_executable(itch_book src/itch_book.cpp)
 target_link_libraries(itch_book PRIVATE itch_core itch_alloc_counter)
 
+# The benchmark harness (M4). itch_bench_sections is the same program built with -DITCH_SECTIONS: it adds rdtsc
+# section timers inside the book (order map, price levels) for the profile; its numbers are never benchmark numbers.
+add_executable(itch_bench src/itch_bench.cpp)
+target_link_libraries(itch_bench PRIVATE itch_core itch_alloc_counter)
+add_executable(itch_bench_sections src/itch_bench.cpp)
+target_compile_definitions(itch_bench_sections PRIVATE ITCH_SECTIONS)
+target_link_libraries(itch_bench_sections PRIVATE itch_core itch_alloc_counter)
+
 # GoogleTest and Google Benchmark: use installed copies (CMAKE_PREFIX_PATH), else download the same versions.
 include(FetchContent)
 find_package(GTest QUIET)
@@ -77,6 +85,10 @@ add_test(NAME test_differential COMMAND test_differential)
 add_executable(test_alloc tests/test_alloc.cpp)
 target_link_libraries(test_alloc PRIVATE itch_core itch_alloc_counter GTest::gtest_main)
 add_test(NAME test_alloc COMMAND test_alloc)
+
+add_executable(test_timing tests/test_timing.cpp)
+target_link_libraries(test_timing PRIVATE itch_core GTest::gtest_main)
+add_test(NAME test_timing COMMAND test_timing)
 
 add_test(NAME hotpath_words COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hotpath_words.sh)
 

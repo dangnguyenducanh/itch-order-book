@@ -28,6 +28,7 @@
 
 #include "itch/book_common.hpp"
 #include "itch/order_map.hpp"
+#include "itch/timing.hpp"
 
 namespace itch {
 
@@ -40,6 +41,22 @@ struct LinearScan {
     size_t i = n;
     while (i > 0 && (kBid ? v[i - 1].price > price : v[i - 1].price < price)) --i;
     return i;
+  }
+};
+
+// Ablation V5: binary search over the same sorted vector. O(log n) compares however far the price is from the
+// touch, but a mispredicted branch per step, and it ignores that most prices sit within a few levels of the best.
+struct BinarySearch {
+  template <bool kBid>
+  static size_t lower(const Level* v, size_t n, uint32_t price) {
+    size_t lo = 0, hi = n;  // invariant: levels before lo are not better than `price`, levels from hi on are
+    while (lo < hi) {
+      const size_t mid = lo + (hi - lo) / 2;
+      const bool better = kBid ? v[mid].price > price : v[mid].price < price;
+      if (better) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
   }
 };
 
@@ -94,7 +111,7 @@ class Books {
 
   // E, C and X: take `shares` off the order. When none remain the order and its slot are gone.
   void reduce(uint16_t locate, uint64_t ref, uint32_t shares) {
-    Order* o = map_.find(ref);
+    Order* o = map_find(ref);
     if (!o) {
       ++counters.unknown_ref;
       return;
@@ -108,7 +125,7 @@ class Books {
     take_from_level(b, o->side, o->price, shares);
     o->shares -= shares;
     if (o->shares == 0) {
-      map_.erase(o);
+      map_erase(o);
       end_order(b);
       if constexpr (kStats) ++b.st.ended_reduce;
     } else if constexpr (kStats) {
@@ -118,7 +135,7 @@ class Books {
   }
 
   void remove(uint16_t locate, uint64_t ref) {
-    Order* o = map_.find(ref);
+    Order* o = map_find(ref);
     if (!o) {
       ++counters.unknown_ref;
       return;
@@ -126,7 +143,7 @@ class Books {
     if (o->locate != locate) ++counters.locate_mismatch;
     Book& b = books_[o->locate];
     take_from_level(b, o->side, o->price, o->shares);
-    map_.erase(o);
+    map_erase(o);
     end_order(b);
     if constexpr (kStats) ++b.st.ended_delete;
     after_change(b);
@@ -135,7 +152,7 @@ class Books {
   // U: the old order disappears completely, then an order with the replacement ref, size and price takes its place.
   // Erase first, so a replace that reuses the same ref number also works.
   void replace(uint16_t locate, uint64_t ref, uint64_t new_ref, uint32_t shares, uint32_t price) {
-    Order* o = map_.find(ref);
+    Order* o = map_find(ref);
     if (!o) {
       ++counters.unknown_ref;
       return;
@@ -145,7 +162,7 @@ class Books {
     const char side = static_cast<char>(o->side);
     Book& b = books_[loc];
     take_from_level(b, side, o->price, o->shares);
-    map_.erase(o);
+    map_erase(o);
     end_order(b);
     if constexpr (kStats) ++b.st.ended_replace;
     add_order(b, loc, new_ref, side, shares, price);
@@ -206,7 +223,7 @@ class Books {
       ++counters.zero_shares;
       return;
     }
-    switch (map_.insert(Order{ref, price, shares, locate, static_cast<uint8_t>(side)})) {
+    switch (map_insert(Order{ref, price, shares, locate, static_cast<uint8_t>(side)})) {
       case Insert::kOk:
         break;
       case Insert::kDuplicate:
@@ -219,8 +236,10 @@ class Books {
         // Past load factor 0.5 the table would slow down and the run is no longer a fair measurement: stop.
         throw std::runtime_error("order map full: raise the map size (--map-bits)");
     }
+    ITCH_SEC_BEGIN(2);
     if (side == 'B') level_add<true>(b.bid, price, shares);
     else level_add<false>(b.ask, price, shares);
+    ITCH_SEC_END(2);
     ++b.live;
     if constexpr (kStats) {
       ++b.st.created;
@@ -286,8 +305,29 @@ class Books {
   }
 
   void take_from_level(Book& b, uint8_t side, uint32_t price, uint32_t shares) {
+    ITCH_SEC_BEGIN(2);
     if (side == 'B') level_sub<true>(b.bid, price, shares);
     else level_sub<false>(b.ask, price, shares);
+    ITCH_SEC_END(2);
+  }
+
+  // Order map calls, wrapped only so the profile build (-DITCH_SECTIONS) can time them as section 1.
+  Order* map_find(uint64_t ref) {
+    ITCH_SEC_BEGIN(1);
+    Order* o = map_.find(ref);
+    ITCH_SEC_END(1);
+    return o;
+  }
+  Insert map_insert(const Order& o) {
+    ITCH_SEC_BEGIN(1);
+    const Insert r = map_.insert(o);
+    ITCH_SEC_END(1);
+    return r;
+  }
+  void map_erase(Order* o) {
+    ITCH_SEC_BEGIN(1);
+    map_.erase(o);
+    ITCH_SEC_END(1);
   }
 
   size_t reserve_;

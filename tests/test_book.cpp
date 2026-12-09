@@ -29,6 +29,10 @@ Books<> make_book<Books<>>() {
   return Books<>(10, 16);  // 1024 slots, 16 levels reserved per side
 }
 template <>
+Books<BinarySearch> make_book<Books<BinarySearch>>() {
+  return Books<BinarySearch>(10, 16);
+}
+template <>
 RefBooks make_book<RefBooks>() {
   return RefBooks{};
 }
@@ -54,7 +58,7 @@ class BookTest : public ::testing::Test {
   B b = make_book<B>();
 };
 
-using BookTypes = ::testing::Types<Books<>, RefBooks>;
+using BookTypes = ::testing::Types<Books<>, Books<BinarySearch>, RefBooks>;
 TYPED_TEST_SUITE(BookTest, BookTypes);
 
 }  // namespace

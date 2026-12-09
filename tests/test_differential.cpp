@@ -23,9 +23,10 @@ struct RunResult {
 };
 
 // Returns a failure message, or "" when both books agreed after every operation.
+template <class FastBook = Books<>>
 std::string run_feed(uint64_t seed, int ops, unsigned noise_percent, RunResult& out) {
   const uint16_t stocks = 5;
-  Books<> fast(14, 128);  // 16384 slots: room for the 4000-order cap of the generator
+  FastBook fast(14, 128);  // 16384 slots: room for the 4000-order cap of the generator
   RefBooks ref;
   tb::RandomFeed feed(seed, stocks, noise_percent);
   auto both = [&](const std::string& m) {
@@ -81,6 +82,13 @@ TEST_P(Differential, OneMillionValidOperations) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Seeds, Differential, ::testing::Values(1u, 2u, 3u));
+
+// Ablation V5 (binary search over the levels) must give the same books as the linear scan and the reference.
+TEST(DifferentialVariants, BinarySearchLevelsEqualTheReference) {
+  RunResult r;
+  EXPECT_EQ(run_feed<Books<BinarySearch>>(7, 1000000, 0, r), "");
+  expect_exercised(r);
+}
 
 TEST(DifferentialNoise, InvalidOperationsAreCountedIdenticallyByBothBooks) {
   RunResult r;

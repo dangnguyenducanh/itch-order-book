@@ -1,0 +1,64 @@
+{
+  "file": "data/01302019.NASDAQ_ITCH50",
+  "book": "fast",
+  "messages_processed": 368366634,
+  "bytes": 11245883092,
+  "wall_s": 60.3436,
+  "load_avg_at_end": "39.82 34.53 34.57",
+  "peak_rss_kb": 350100,
+  "map_bits": 23,
+  "level_reserve": 4096,
+  "allocations": {
+    "total_at_end": 17433,
+    "first_add_message_number": 219801,
+    "after_first_add": 0,
+    "stock_directory_messages": 8714,
+    "stock_directory_after_first_add": 1
+  },
+  "counters": {
+    "unknown_ref": 0,
+    "over_reduction": 0,
+    "dup_add": 0,
+    "zero_shares": 0,
+    "bad_side": 0,
+    "bad_ref": 0,
+    "unknown_locate": 0,
+    "locate_mismatch": 0,
+    "dup_directory": 1,
+    "unknown_types": 0,
+    "length_mismatch": 0,
+    "locked_while_T": 2,
+    "crossed_while_T": 61
+  },
+  "internal_checks": {
+    "level_inconsistent": 0,
+    "level_overflow": 0,
+    "level_realloc": 0
+  },
+  "order_map": {
+    "capacity": 8388608,
+    "live_at_end": 0,
+    "peak_live": 1742866,
+    "lookups": 390340961,
+    "mean_probe_length": 1.23356,
+    "max_probe_length": 15
+  },
+  "totals": {
+    "peak_live_orders_all_stocks": 1742866,
+    "max_ref": 329176641,
+    "max_levels_one_side": 3143
+  },
+  "conservation": {
+    "stocks": 8713,
+    "stocks_violating": 0,
+    "created_A_F_U": 191919099,
+    "ended_by_D": 158273361,
+    "ended_by_U": 27222746,
+    "ended_by_E_C_X": 6422992,
+    "partial_reductions": 6502763,
+    "live_at_eof": 0,
+    "stocks_with_live_orders_at_eof": 0,
+    "largest_per_stock_peak_live": 42774,
+    "largest_per_stock_peak_live_symbol": "AAPL    "
+  }
+}

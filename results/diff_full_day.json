@@ -1,0 +1,15 @@
+{
+  "file": "data/01302019.NASDAQ_ITCH50",
+  "book": "fast",
+  "messages_processed": 368366634,
+  "bytes": 11245883092,
+  "wall_s": 368.362,
+  "load_avg_at_end": "51.28 41.77 37.44",
+  "peak_rss_kb": 500036,
+  "check_every": 1000000,
+  "checkpoints_compared": 369,
+  "equal": true,
+  "first_difference": "",
+  "first_difference_at_message": 0,
+  "live_orders_at_end": 0
+}

@@ -1,0 +1,280 @@
+[
+  {
+    "kind": "published",
+    "name": "AAPL after 50M messages, fast: live orders",
+    "expected": 39387,
+    "measured": 39387,
+    "ok": true
+  },
+  {
+    "kind": "published",
+    "name": "AAPL after 50M messages, fast: best bid / ask",
+    "expected": "160.83 / 160.87",
+    "measured": "160.8300 / 160.8700",
+    "ok": true
+  },
+  {
+    "kind": "published",
+    "name": "AAPL after 50M messages, reference: live orders",
+    "expected": 39387,
+    "measured": 39387,
+    "ok": true
+  },
+  {
+    "kind": "published",
+    "name": "AAPL after 50M messages, reference: best bid / ask",
+    "expected": "160.83 / 160.87",
+    "measured": "160.8300 / 160.8700",
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "AAPL after 50M messages, independent Python book: live / bid / ask",
+    "expected": "39387 / 160.83 / 160.87",
+    "measured": "39387 / 160.83 / 160.87",
+    "ok": true
+  },
+  {
+    "kind": "published",
+    "name": "AAPL created orders A+F+U",
+    "expected": 875930,
+    "measured": 875938,
+    "ok": false
+  },
+  {
+    "kind": "published",
+    "name": "AAPL partial reductions by E/C/X",
+    "expected": 27684,
+    "measured": 27684,
+    "ok": true
+  },
+  {
+    "kind": "published",
+    "name": "AAPL peak live orders",
+    "expected": 42768,
+    "measured": 42774,
+    "ok": false
+  },
+  {
+    "kind": "published",
+    "name": "AAPL live orders at end of file",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "AAPL full day: fast book == reference book (orders block)",
+    "expected": {
+      "created_A_F_U": 875938,
+      "partial_reductions": 27684,
+      "peak_live": 42774,
+      "live_at_end": 0,
+      "ended_by_D": 685024,
+      "ended_by_U": 122963,
+      "ended_by_E_C_X": 67951
+    },
+    "measured": {
+      "created_A_F_U": 875938,
+      "partial_reductions": 27684,
+      "peak_live": 42774,
+      "live_at_end": 0,
+      "ended_by_D": 685024,
+      "ended_by_U": 122963,
+      "ended_by_E_C_X": 67951
+    },
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "AAPL full day: fast book == independent Python book",
+    "expected": {
+      "created_A_F_U": 875938,
+      "partial_reductions": 27684,
+      "peak_live": 42774,
+      "live_at_end": 0
+    },
+    "measured": {
+      "created_A_F_U": 875938,
+      "partial_reductions": 27684,
+      "peak_live": 42774,
+      "live_at_end": 0
+    },
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "AAPL full day: fast book counters == reference book counters",
+    "expected": "equal",
+    "measured": "equal",
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "AAPL BBO CSV, fast vs reference book: byte-identical",
+    "expected": "identical",
+    "measured": "identical",
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "AAPL mid at 16:00:00 within $0.10 of the official close",
+    "expected": "165.25 +- 0.10",
+    "measured": 165.255,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "AAPL every 09:30-16:00 mid within [low - 0.50, high + 0.50]",
+    "expected": "[159.73, 166.65]",
+    "measured": "[160.24, 166.14]",
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "AAPL locked/crossed while in state T",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: unknown_ref",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: over_reduction",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: dup_add",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: zero_shares",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: bad_side",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: bad_ref",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: unknown_locate",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: locate_mismatch",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: unknown_types",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: length_mismatch",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: live orders at end of file",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: stocks violating created = ended + live",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: internal checks (level inconsistent / overflow / realloc)",
+    "expected": "0 / 0 / 0",
+    "measured": "0 / 0 / 0",
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: heap allocations from the first add to end of file",
+    "expected": 0,
+    "measured": 0,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: peak RSS <= 6 GB",
+    "expected": "<= 6291456 kB",
+    "measured": 350100,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: fast book counters == reference book counters",
+    "expected": "equal",
+    "measured": "equal",
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "all stocks: fast book conservation == reference book conservation",
+    "expected": "equal",
+    "measured": "equal",
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "differential, first 50M messages, every 1M: books equal",
+    "expected": true,
+    "measured": true,
+    "ok": true
+  },
+  {
+    "kind": "check",
+    "name": "differential, full day, every 1M and at end of file: books equal",
+    "expected": true,
+    "measured": true,
+    "ok": true
+  },
+  {
+    "kind": "report",
+    "name": "locked + crossed while T (all stocks; every event is in results/locked_crossed_events.csv)",
+    "expected": "reported",
+    "measured": 63,
+    "ok": true
+  }
+]

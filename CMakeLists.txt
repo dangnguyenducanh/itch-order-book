@@ -69,5 +69,16 @@ add_executable(test_book tests/test_book.cpp)
 target_link_libraries(test_book PRIVATE itch_core GTest::gtest_main)
 add_test(NAME test_book COMMAND test_book)
 
+add_executable(test_differential tests/test_differential.cpp)
+target_link_libraries(test_differential PRIVATE itch_core GTest::gtest_main)
+add_test(NAME test_differential COMMAND test_differential)
+
+# test_alloc links the counting operator new, so it is a separate executable from the other tests.
+add_executable(test_alloc tests/test_alloc.cpp)
+target_link_libraries(test_alloc PRIVATE itch_core itch_alloc_counter GTest::gtest_main)
+add_test(NAME test_alloc COMMAND test_alloc)
+
+add_test(NAME hotpath_words COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hotpath_words.sh)
+
 add_executable(micro_bench bench/micro_bench.cpp)
 target_link_libraries(micro_bench PRIVATE itch_core benchmark::benchmark benchmark::benchmark_main)

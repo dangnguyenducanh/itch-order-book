@@ -60,6 +60,39 @@ struct BinarySearch {
   }
 };
 
+// Perf fix 1 (PERF_LOG.md): count the last 8 levels at once, then binary search only if all 8 are better than the price.
+//
+// Why: the callgrind profile put the LinearScan loop at 15% of all instructions, 37% of the mispredicted conditional
+// branches and 21% of the L1 data misses. The distance from the touch has a long tail (44% of scans stop at the
+// touch, 80% within 6 levels, 7% go past 15 and vectors of 32-127 levels are common), and a loop whose exit depends on
+// the data mispredicts about once per scan. Here the first 8 levels (64 bytes = one cache line when aligned) are all
+// compared with no branch on the data: because the vector is sorted, the number of "better" levels among them IS the
+// distance from the touch. Only a distance of 8 or more (about 15% of scans) takes the binary search, whose
+// branches are written as selects so that it does not mispredict either.
+struct BlockScan {
+  static constexpr size_t kBlock = 8;
+  template <bool kBid>
+  static bool better(const Level& l, uint32_t price) {
+    return kBid ? l.price > price : l.price < price;
+  }
+  template <bool kBid>
+  static size_t lower(const Level* v, size_t n, uint32_t price) {
+    if (n < kBlock) return LinearScan::lower<kBid>(v, n, price);  // a short vector: the plain loop is as good
+    size_t closer = 0;
+    for (size_t k = 1; k <= kBlock; ++k) closer += better<kBid>(v[n - k], price);  // unrolled, no branch on the data
+    if (closer < kBlock) return n - closer;
+    // All 8 last levels are better, so the answer is in [0, n-8]. Find the first better level in [0, n-8).
+    size_t lo = 0, len = n - kBlock;
+    while (len > 0) {
+      const size_t half = len >> 1;
+      const bool not_better = !better<kBid>(v[lo + half], price);
+      lo += not_better ? half + 1 : 0;
+      len = not_better ? len - half - 1 : half;
+    }
+    return lo;
+  }
+};
+
 template <class Scan = LinearScan, bool kStats = true, class Map = OrderMap<kStats>>
 class Books {
  public:
@@ -77,7 +110,9 @@ class Books {
   };
 
   // map_bits: the order map has 2^map_bits slots. level_reserve: levels reserved per side per stock.
-  Books(unsigned map_bits, size_t level_reserve) : reserve_(level_reserve), map_(map_bits), books_(kLocates) {}
+  // huge_pages: see OrderMap.
+  Books(unsigned map_bits, size_t level_reserve, bool huge_pages = false)
+      : reserve_(level_reserve), map_(map_bits, huge_pages), books_(kLocates) {}
 
   Counters counters;
   Internal internal;
@@ -96,6 +131,17 @@ class Books {
     std::memcpy(b.stock, stock.data(), 8);
     b.bid.reserve(reserve_);
     b.ask.reserve(reserve_);
+  }
+
+  // Software prefetch (perf fix 2): the caller knows a few messages ahead which order ref a message will touch.
+  void prefetch_order(uint64_t ref) const { map_.prefetch(ref); }
+
+  // Same idea for the price levels: the lines that hold the best (last) levels of both sides of the stock's book.
+  // Both sides, because for E C X D U the message does not say which side the order is on. A hint only.
+  void prefetch_levels(uint16_t locate) const {
+    const Book& b = books_[locate];
+    __builtin_prefetch(b.bid.data() + b.bid.size() - 1);
+    __builtin_prefetch(b.ask.data() + b.ask.size() - 1);
   }
 
   void trading_state(uint16_t locate, char state) { books_[locate].state = state; }

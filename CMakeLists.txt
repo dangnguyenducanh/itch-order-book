@@ -96,6 +96,14 @@ add_executable(test_alloc tests/test_alloc.cpp)
 target_link_libraries(test_alloc PRIVATE itch_core itch_alloc_counter GTest::gtest_main)
 add_test(NAME test_alloc COMMAND test_alloc)
 
+add_executable(test_scan tests/test_scan.cpp)
+target_link_libraries(test_scan PRIVATE itch_core GTest::gtest_main)
+add_test(NAME test_scan COMMAND test_scan)
+
+add_executable(test_lookahead tests/test_lookahead.cpp)
+target_link_libraries(test_lookahead PRIVATE itch_core GTest::gtest_main)
+add_test(NAME test_lookahead COMMAND test_lookahead)
+
 add_executable(test_timing tests/test_timing.cpp)
 target_link_libraries(test_timing PRIVATE itch_core GTest::gtest_main)
 add_test(NAME test_timing COMMAND test_timing)

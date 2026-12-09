@@ -13,10 +13,18 @@
 //
 // Hash: Fibonacci hashing (Knuth, TAOCP vol. 3, section 6.4): h = (ref * 2^64/phi) >> (64 - bits). Refs are mostly
 // consecutive integers, which the multiplication spreads evenly over the table; the high bits are the best mixed.
+#include <sys/mman.h>
+
 #include <cstddef>
 #include <cstdint>
-#include <vector>
+#include <stdexcept>
 
+// Prefetch hint: 0 = read, 1 = "about to write" (prefetchw). The slot is usually written next (insert), so write intent
+// looked right, but it measured as no help at all on this CPU while the plain read prefetch halved the run time
+// (PERF_LOG.md, failed attempt 2). Build with -DITCH_PF_RW=1 to repeat the experiment.
+#ifndef ITCH_PF_RW
+#define ITCH_PF_RW 0
+#endif
 namespace itch {
 
 // One resting order. 24 bytes with padding. `ref == kEmptyRef` marks a free slot, so no separate flag byte.
@@ -45,19 +53,44 @@ class OrderMap {
  public:
   // 2^bits slots. The table refuses to hold more than half of them (load factor 0.5): linear probing slows down
   // quickly past that, and a fixed table never rehashes (a rehash would allocate on the hot path).
-  explicit OrderMap(unsigned bits)
-      : mask_((size_t(1) << bits) - 1),
-        shift_(64 - bits),
-        max_size_((size_t(1) << bits) / 2),
-        slots_(size_t(1) << bits, Order{kEmptyRef, 0, 0, 0, 0}) {}
+  //
+  // huge_pages: ask the kernel for 2 MiB pages for the table (madvise MADV_HUGEPAGE; THP is in `madvise` mode on this
+  // host). A lookup goes to a random slot of a 201 MB table; with 4 KiB pages that is a TLB miss and a page-table walk
+  // on top of the cache miss, with 2 MiB pages the table needs only 96 TLB entries. The kernel may still refuse and
+  // fall back to small pages; the benchmark reads AnonHugePages from /proc to report what it really got.
+  explicit OrderMap(unsigned bits, bool huge_pages = false)
+      : mask_((size_t(1) << bits) - 1), shift_(64 - bits), max_size_((size_t(1) << bits) / 2) {
+    constexpr size_t kHuge = size_t(2) << 20;
+    bytes_ = (sizeof(Order) << bits) + kHuge;  // slack so the table can start on a 2 MiB boundary
+    void* m = ::mmap(nullptr, bytes_, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (m == MAP_FAILED) throw std::runtime_error("mmap of the order map failed");
+    base_ = m;
+    slots_ = reinterpret_cast<Order*>((reinterpret_cast<uintptr_t>(m) + kHuge - 1) & ~(uintptr_t(kHuge) - 1));
+    if (huge_pages) ::madvise(slots_, sizeof(Order) << bits, MADV_HUGEPAGE);
+    for (size_t i = 0; i <= mask_; ++i) slots_[i] = Order{kEmptyRef, 0, 0, 0, 0};  // touches every page now, not on the hot path
+  }
+  ~OrderMap() {
+    if (base_) ::munmap(base_, bytes_);
+  }
+  OrderMap(OrderMap&& o) noexcept
+      : mask_(o.mask_), shift_(o.shift_), max_size_(o.max_size_), size_(o.size_), base_(o.base_), bytes_(o.bytes_),
+        slots_(o.slots_), stats_(o.stats_) {
+    o.base_ = nullptr;
+  }
+  OrderMap(const OrderMap&) = delete;
+  OrderMap& operator=(const OrderMap&) = delete;
 
   size_t size() const { return size_; }
-  size_t capacity() const { return slots_.size(); }
+  size_t capacity() const { return mask_ + 1; }
   size_t max_size() const { return max_size_; }
   const MapStats& stats() const { return stats_; }
 
   // Ideal slot of a key. Public so tests can build colliding keys and keys that wrap around the table end.
   size_t index_of(uint64_t ref) const { return size_t((ref * 0x9E3779B97F4A7C15ull) >> shift_); }
+
+  // Start loading the slot a later find()/insert() of `ref` will start at. A hint only: no state changes, and the
+  // address is inside the table for any ref (the hash is always below 2^bits), so it cannot fault.
+  void prefetch(uint64_t ref) const { __builtin_prefetch(&slots_[index_of(ref)], ITCH_PF_RW); }
 
   // Pointer to the order, or nullptr. The pointer stays valid until the next insert or erase.
   Order* find(uint64_t ref) {
@@ -101,7 +134,7 @@ class OrderMap {
 
   // Removes the order that `slot` points into (a pointer from find()).
   void erase(Order* slot) {
-    size_t i = size_t(slot - slots_.data());
+    size_t i = size_t(slot - slots_);
     size_t j = i;
     // Walk forward over the run of occupied slots after the hole. An entry may move into the hole only if its
     // ideal slot k is NOT in the cyclic interval (i, j]: otherwise moving it before its ideal slot would make it
@@ -122,8 +155,8 @@ class OrderMap {
   // Visits every live order, in slot order. Used by tests and the full-state comparison, never by the hot path.
   template <class F>
   void for_each(F&& f) const {
-    for (const Order& o : slots_)
-      if (o.ref != kEmptyRef) f(o);
+    for (size_t i = 0; i <= mask_; ++i)
+      if (slots_[i].ref != kEmptyRef) f(slots_[i]);
   }
 
  private:
@@ -136,7 +169,9 @@ class OrderMap {
   }
 
   size_t mask_, shift_, max_size_, size_ = 0;
-  std::vector<Order> slots_;
+  void* base_ = nullptr;  // what mmap returned (for munmap)
+  size_t bytes_ = 0;
+  Order* slots_ = nullptr;  // base_ rounded up to a 2 MiB boundary
   MapStats stats_;
 };
 

@@ -33,6 +33,10 @@ template <>
 Books<BinarySearch> make_book<Books<BinarySearch>>() {
   return Books<BinarySearch>(10, 16);
 }
+template <>
+Books<BlockScan> make_book<Books<BlockScan>>() {
+  return Books<BlockScan>(10, 16);
+}
 using FlatBooks = Books<LinearScan, true, FlatMap<true>>;
 template <>
 FlatBooks make_book<FlatBooks>() {
@@ -64,7 +68,7 @@ class BookTest : public ::testing::Test {
   B b = make_book<B>();
 };
 
-using BookTypes = ::testing::Types<Books<>, Books<BinarySearch>, FlatBooks, RefBooks>;
+using BookTypes = ::testing::Types<Books<>, Books<BinarySearch>, Books<BlockScan>, FlatBooks, RefBooks>;
 TYPED_TEST_SUITE(BookTest, BookTypes);
 
 }  // namespace

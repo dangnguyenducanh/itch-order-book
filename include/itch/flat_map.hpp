@@ -33,9 +33,11 @@ template <bool kStats = true>
 class FlatMap {
  public:
   // 2^bits entries (virtual size 12 * 2^bits; only touched pages use memory). Refs at or past that are refused.
-  explicit FlatMap(unsigned bits) : cap_(size_t(1) << bits) {
+  // huge_pages: madvise(MADV_HUGEPAGE) on the array (a ref range that is used densely and in order is a good fit for 2 MiB pages).
+  explicit FlatMap(unsigned bits, bool huge_pages = false) : cap_(size_t(1) << bits) {
     void* m = ::mmap(nullptr, cap_ * sizeof(FlatEntry), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
     if (m == MAP_FAILED) throw std::runtime_error("mmap of the flat order array failed");
+    if (huge_pages) ::madvise(m, cap_ * sizeof(FlatEntry), MADV_HUGEPAGE);
     a_ = static_cast<FlatEntry*>(m);
   }
   ~FlatMap() {
@@ -48,6 +50,10 @@ class FlatMap {
   size_t size() const { return size_; }
   size_t capacity() const { return cap_; }
   const MapStats& stats() const { return stats_; }
+
+  void prefetch(uint64_t ref) const {
+    if (ref < cap_) __builtin_prefetch(&a_[ref], 1);
+  }
 
   FlatEntry* find(uint64_t ref) {
     if (ref >= cap_) return nullptr;

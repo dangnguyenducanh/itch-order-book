@@ -102,6 +102,14 @@ TEST(DifferentialVariants, FlatArrayOrderIndexEqualsTheReference) {
   expect_exercised(r);
 }
 
+// Perf fix 1 (block scan over the last 8 levels, then binary search) likewise.
+TEST(DifferentialVariants, BlockScanLevelsEqualTheReference) {
+  RunResult r;
+  EXPECT_EQ(run_feed<Books<BlockScan>>(9, 1000000, 0, r), "");
+  expect_exercised(r);
+  EXPECT_GT(r.max_levels, 9u) << "the binary-search branch needs vectors longer than one 8-level block";
+}
+
 // Ablation V5 (binary search over the levels) must give the same books as the linear scan and the reference.
 TEST(DifferentialVariants, BinarySearchLevelsEqualTheReference) {
   RunResult r;

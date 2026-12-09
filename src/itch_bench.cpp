@@ -1,7 +1,8 @@
 // itch_bench: the benchmark harness (milestone M4). One process = one variant in one mode on one file.
 //
-//   itch_bench FILE --variant walk|parse|ref|fast|binsearch|flat --mode throughput|latency|batch
+//   itch_bench FILE --variant walk|parse|ref|fast|block|nostats|binsearch|flat --mode throughput|latency|batch
 //              [--limit N] [--json OUT] [--hist-csv OUT] [--map-bits K] [--level-reserve C] [--fingerprint]
+//              [--lookahead D (default 8, 0 = off)] [--no-level-prefetch] [--huge]
 //
 // Modes (SPEC 3.4):
 //   throughput  no timer inside the loop. T_wall = steady_clock around the whole walk, prefault included.
@@ -30,6 +31,7 @@
 #include "itch/count.hpp"
 #include "itch/flat_map.hpp"
 #include "itch/json.hpp"
+#include "itch/lookahead.hpp"
 #include "itch/reader.hpp"
 #include "itch/ref_book.hpp"
 #include "itch/timing.hpp"
@@ -50,12 +52,15 @@ struct Args {
   size_t level_reserve = 4096;
   bool fingerprint = false;
   uint64_t profile_from = 0;  // itch_bench_callgrind only: start callgrind instrumentation at this message number
+  unsigned lookahead = 8;     // book variants: prefetch the order slot of the message this many frames ahead (0 = off)
+  bool levels = true;         // book variants: the look-ahead also prefetches the level tails (--no-level-prefetch: only order slots)
+  bool huge = false;          // book variants: 2 MiB pages for the order map
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
-               "usage: itch_bench FILE --variant walk|parse|ref|fast|binsearch|flat --mode throughput|latency|batch\n"
-               "                  [--limit N] [--json OUT] [--hist-csv OUT] [--map-bits K] [--level-reserve C] [--fingerprint]\n");
+               "usage: itch_bench FILE --variant walk|parse|ref|fast|block|nostats|binsearch|flat --mode throughput|latency|batch\n"
+               "                  [--limit N] [--json OUT] [--hist-csv OUT] [--map-bits K] [--level-reserve C] [--fingerprint]\n                  [--lookahead D (default 8, 0 = off)] [--no-level-prefetch] [--huge]\n");
   std::exit(2);
 }
 
@@ -75,12 +80,25 @@ Args parse_args(int argc, char** argv) {
     else if (s == "--map-bits") a.map_bits = unsigned(std::strtoul(next(), nullptr, 10));
     else if (s == "--level-reserve") a.level_reserve = std::strtoull(next(), nullptr, 10);
     else if (s == "--fingerprint") a.fingerprint = true;
+    else if (s == "--lookahead") a.lookahead = unsigned(std::strtoul(next(), nullptr, 10));
+    else if (s == "--huge") a.huge = true;
+    else if (s == "--no-level-prefetch") a.levels = false;
     else if (s == "--profile-from") a.profile_from = std::strtoull(next(), nullptr, 10);
     else if (!s.empty() && s[0] == '-') usage();
     else a.file = s;
   }
   if (a.file.empty() || a.variant.empty() || (a.mode != "throughput" && a.mode != "latency" && a.mode != "batch")) usage();
   return a;
+}
+
+// AnonHugePages of this process in kB, from /proc/self/smaps_rollup: how much of our memory the kernel really backs
+// with 2 MiB pages (a madvise(MADV_HUGEPAGE) request can be refused when memory is fragmented).
+uint64_t anon_huge_kb() {
+  std::ifstream f("/proc/self/smaps_rollup");
+  std::string line;
+  while (std::getline(f, line))
+    if (line.rfind("AnonHugePages:", 0) == 0) return std::strtoull(line.c_str() + 14, nullptr, 10);
+  return 0;
 }
 
 std::string loadavg() {
@@ -125,14 +143,17 @@ struct BookRun {
   B books;
   bool seen_add = false;
   uint64_t first_add_allocs = 0;
+  Lookahead ahead;
   template <class... A>
-  explicit BookRun(A&&... a) : books(std::forward<A>(a)...) {}
+  explicit BookRun(const Args& a, const MappedFile& f, A&&... x)
+      : books(std::forward<A>(x)...), ahead(f.data() + f.size(), a.lookahead, a.levels) {}
   void operator()(const char* p, uint16_t len) {
     if (!seen_add && (p[0] == 'A' || p[0] == 'F')) {  // warm-up ends: no allocation is allowed from here on
       seen_add = true;
       first_add_allocs = allocation_count();
     }
     ITCH_SEC_BEGIN(0);
+    ahead.step(books, p, len);
     dispatch(books, p, len);
     ITCH_SEC_END(0);
   }
@@ -301,7 +322,8 @@ int run(const Args& a, H& h, const MappedFile& f, auto&& after) {
       .kv("peak_rss_kb", uint64_t(ru.ru_maxrss)).kv("nivcsw", uint64_t(ru.ru_nivcsw)).kv("nvcsw", uint64_t(ru.ru_nvcsw))
       .kv("minor_faults", uint64_t(ru.ru_minflt)).kv("major_faults", uint64_t(ru.ru_majflt))
       .kv("load_avg_start", load0).kv("load_avg_end", load1).kv("file_resident_pct_start", resident0)
-      .kv("map_bits", a.map_bits).kv("level_reserve", uint64_t(a.level_reserve));
+      .kv("map_bits", a.map_bits).kv("level_reserve", uint64_t(a.level_reserve)).kv("lookahead", uint64_t(a.lookahead)).kv("level_prefetch", a.levels)
+      .kv("huge_pages_requested", a.huge).kv("anon_huge_kb", anon_huge_kb());
   if constexpr (H::kBook) {
     j.obj("allocations").kv("total_at_end", allocs_end).kv("first_add_seen", h.seen_add)
         .kv("after_first_add", h.seen_add ? allocs_end - h.first_add_allocs : uint64_t(0)).end();
@@ -389,19 +411,28 @@ int main(int argc, char** argv) {
       return go(h);
     }
     if (a.variant == "ref") {
-      BookRun<RefBooks> h;
+      BookRun<RefBooks> h(a, f);
       return go(h);
     }
+    // "fast" is always the current final configuration; the other names are ablations of one choice each.
     if (a.variant == "fast") {
-      BookRun<Books<LinearScan, true>> h(a.map_bits, a.level_reserve);
+      BookRun<Books<LinearScan, true>> h(a, f, a.map_bits, a.level_reserve, a.huge);
       return go(h);
     }
-    if (a.variant == "flat") {
-      BookRun<Books<LinearScan, true, FlatMap<true>>> h(a.map_bits, a.level_reserve);
+    if (a.variant == "block") {  // failed attempt 1: compare the last 8 levels at once, then binary search
+      BookRun<Books<BlockScan, true>> h(a, f, a.map_bits, a.level_reserve, a.huge);
       return go(h);
     }
-    if (a.variant == "binsearch") {
-      BookRun<Books<BinarySearch, true>> h(a.map_bits, a.level_reserve);
+    if (a.variant == "nostats") {  // the book without the validation bookkeeping (kStats = false)
+      BookRun<Books<LinearScan, false>> h(a, f, a.map_bits, a.level_reserve, a.huge);
+      return go(h);
+    }
+    if (a.variant == "flat") {  // V6: flat array indexed by ref
+      BookRun<Books<LinearScan, true, FlatMap<true>>> h(a, f, a.map_bits, a.level_reserve, a.huge);
+      return go(h);
+    }
+    if (a.variant == "binsearch") {  // V5: binary search over all levels
+      BookRun<Books<BinarySearch, true>> h(a, f, a.map_bits, a.level_reserve, a.huge);
       return go(h);
     }
     usage();

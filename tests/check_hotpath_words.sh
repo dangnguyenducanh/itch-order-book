@@ -4,7 +4,8 @@
 # new_ref and similar names do not count.)
 set -u
 cd "$(dirname "$0")/../include/itch" || exit 2
-if grep -nwE 'new|delete|malloc|calloc|realloc|push_back|emplace_back|unordered_map|unordered_set|std::map|std::set|std::list' order_map.hpp book.hpp; then
+# `= delete;` (a deleted copy constructor) is the C++ keyword for "not copyable", not a heap delete: it is filtered out.
+if grep -nwE 'new|delete|malloc|calloc|realloc|push_back|emplace_back|unordered_map|unordered_set|std::map|std::set|std::list' order_map.hpp book.hpp | grep -v '= delete;'; then
   echo "FAIL: forbidden word in a hot-path header"
   exit 1
 fi

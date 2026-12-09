@@ -29,6 +29,7 @@
 #include "itch/book.hpp"
 #include "itch/compare.hpp"
 #include "itch/json.hpp"
+#include "itch/lookahead.hpp"
 #include "itch/reader.hpp"
 #include "itch/ref_book.hpp"
 
@@ -308,6 +309,8 @@ int run_all(const Args& a) {
     cross_file << "message_number,timestamp_ns,type,symbol,locate,bid,ask,kind\n";
   }
   uint64_t cross_seen = 0;
+  // The prefetching look-ahead of the benchmark (it only issues hints), so the whole-day validation runs the same path.
+  Lookahead ahead(f.data() + f.size(), 8);
   const auto t0 = clk::now();
   const WalkStats w = walk(f, [&](const char* p, uint16_t len) {
     ++n;
@@ -321,6 +324,7 @@ int run_all(const Args& a) {
       ++directories;
       if (seen_add) ++late_directories;
     }
+    ahead.step(books, p, len);
     dispatch(books, p, len);
     if (cross_file.is_open() && books.counters.locked + books.counters.crossed != cross_seen) {
       cross_seen = books.counters.locked + books.counters.crossed;
@@ -360,10 +364,12 @@ int run_diff(const Args& a) {
   MappedFile f(a.file);
   uint64_t n = 0, checkpoints = 0, failed_at = 0;
   std::string why;
+  Lookahead ahead(f.data() + f.size(), 8);  // the fast book runs behind the benchmark's prefetching look-ahead
   const auto t0 = clk::now();
   const WalkStats w = walk(f, [&](const char* p, uint16_t len) {
     if (!why.empty()) return;  // stop doing work after the first difference
     ++n;
+    ahead.step(fast, p, len);
     dispatch(fast, p, len);
     dispatch(ref, p, len);
     if (n % a.check_every == 0) {

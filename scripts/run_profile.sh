@@ -10,12 +10,13 @@ cd "$(dirname "$0")/.."
 STEP=$1
 FROM=${2:-200000000}
 TO=${3:-220000000}
+EXTRA=${EXTRA:-}   # extra itch_bench arguments, e.g. EXTRA="--lookahead 0"
 E=${CONDA_ENV:-$HOME/miniconda3/envs/quant}
 F=data/01302019.NASDAQ_ITCH50
 mkdir -p logs/cg results
 OUT=logs/cg/callgrind.$STEP.out
 taskset -c 9 $E/bin/valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --instr-atstart=no \
-  --callgrind-out-file=$OUT build-perf/itch_bench_callgrind_$STEP $F --variant fast --mode throughput \
+  --callgrind-out-file=$OUT build-perf/itch_bench_callgrind_$STEP $F --variant fast --mode throughput $EXTRA \
   --limit "$TO" --profile-from "$FROM" --json logs/cg/$STEP.json 2> logs/cg/$STEP.valgrind.log
 # CALLGRIND_DUMP_STATS in the program writes the profiled window to <out>.1 and the (empty) rest at exit to <out>.
 PROF=$OUT.1
@@ -28,6 +29,6 @@ PROF=$OUT.1
   echo "# Hot source lines (>= 1% of Ir, or >= 3% of DLmr or Bcm); columns Ir, D1mr, DLmr, Bcm:"
   $E/bin/callgrind_annotate --auto=yes --show=Ir,D1mr,DLmr,Bcm --threshold=97 --include=. $PROF 2>&1 | PYTHONNOUSERSITE=1 $E/bin/python tools/cg_hot_lines.py
 } > results/profile_$STEP.txt
-taskset -c ${SEC_CORE:-2} build-perf/itch_bench_sections_$STEP $F --variant fast --mode throughput --limit "$TO" \
+taskset -c ${SEC_CORE:-2} build-perf/itch_bench_sections_$STEP $F --variant fast --mode throughput $EXTRA --limit "$TO" \
   --json results/profile_${STEP}_sections.json 2>/dev/null
 echo done "$STEP"

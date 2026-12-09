@@ -1,0 +1,20 @@
+{
+  "after_first_50M_messages": {
+    "best_ask": 160.87,
+    "best_bid": 160.83,
+    "live_orders": 39387
+  },
+  "created_A": 749136,
+  "created_A_F_U": 875938,
+  "created_F": 3839,
+  "created_U": 122963,
+  "ended_by_D": 685024,
+  "ended_by_E_C_X": 67951,
+  "ended_by_U": 122963,
+  "live_at_end": 0,
+  "locate": 14,
+  "messages": 368366634,
+  "partial_reductions": 27684,
+  "peak_live": 42774,
+  "symbol": "AAPL"
+}

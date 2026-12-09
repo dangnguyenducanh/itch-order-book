@@ -1,0 +1,59 @@
+{
+  "file": "data/01302019.NASDAQ_ITCH50",
+  "book": "ref",
+  "messages_processed": 50000000,
+  "bytes": 1549291486,
+  "wall_s": 0.457632,
+  "load_avg_at_end": "37.27 33.18 34.17",
+  "peak_rss_kb": 71364,
+  "symbol": "AAPL",
+  "locate": 14,
+  "every": 1000,
+  "book_messages_for_symbol": 320840,
+  "last_symbol_message_ts_ns": 36104569839866,
+  "final_bbo": {
+    "bid": "160.8300",
+    "bid_size": 300,
+    "ask": "160.8700",
+    "ask_size": 500,
+    "mid": 160.85,
+    "live_orders": 39387
+  },
+  "bbo_at_09:30": {
+    "bid": "163.2400",
+    "bid_size": 1849,
+    "ask": "163.3400",
+    "ask_size": 185,
+    "mid": 163.29,
+    "live_orders": 1134
+  },
+  "orders": {
+    "created_A_F_U": 186587,
+    "partial_reductions": 6033,
+    "peak_live": 40165,
+    "live_at_end": 39387,
+    "ended_by_D": 113511,
+    "ended_by_U": 18980,
+    "ended_by_E_C_X": 14709
+  },
+  "regular_session_mid": {
+    "samples": 295677,
+    "min": 160.515,
+    "max": 163.325
+  },
+  "counters": {
+    "unknown_ref": 0,
+    "over_reduction": 0,
+    "dup_add": 0,
+    "zero_shares": 0,
+    "bad_side": 0,
+    "bad_ref": 0,
+    "unknown_locate": 0,
+    "locate_mismatch": 0,
+    "dup_directory": 0,
+    "unknown_types": 0,
+    "length_mismatch": 0,
+    "locked_while_T": 0,
+    "crossed_while_T": 0
+  }
+}

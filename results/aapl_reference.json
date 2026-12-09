@@ -1,0 +1,8 @@
+{
+  "source": "Yahoo Finance via yfinance, auto_adjust=False, daily bar 2019-01-30",
+  "split_factor_applied": 4,
+  "open": 163.25,
+  "high": 166.15,
+  "low": 160.23,
+  "close": 165.25
+}

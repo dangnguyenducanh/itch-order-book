@@ -31,6 +31,14 @@ target_include_directories(itch_core INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inclu
 add_executable(itch_count src/itch_count.cpp)
 target_link_libraries(itch_count PRIVATE itch_core)
 
+# alloc_counter.cpp replaces the global operator new with a counting one. It is linked only into the programs and
+# tests that report allocation counts, never into the plain library.
+add_library(itch_alloc_counter STATIC src/alloc_counter.cpp)
+target_link_libraries(itch_alloc_counter PUBLIC itch_core)
+
+add_executable(itch_book src/itch_book.cpp)
+target_link_libraries(itch_book PRIVATE itch_core itch_alloc_counter)
+
 # GoogleTest and Google Benchmark: use installed copies (CMAKE_PREFIX_PATH), else download the same versions.
 include(FetchContent)
 find_package(GTest QUIET)
@@ -52,6 +60,14 @@ target_link_libraries(test_messages PRIVATE itch_core GTest::gtest_main)
 # add_test, not gtest_discover_tests: discovery runs the binary at build time, which crashed under ASan when
 # launched from cmake -P on this host (the binary itself passes). One ctest entry per executable is enough.
 add_test(NAME test_messages COMMAND test_messages)
+
+add_executable(test_order_map tests/test_order_map.cpp)
+target_link_libraries(test_order_map PRIVATE itch_core GTest::gtest_main)
+add_test(NAME test_order_map COMMAND test_order_map)
+
+add_executable(test_book tests/test_book.cpp)
+target_link_libraries(test_book PRIVATE itch_core GTest::gtest_main)
+add_test(NAME test_book COMMAND test_book)
 
 add_executable(micro_bench bench/micro_bench.cpp)
 target_link_libraries(micro_bench PRIVATE itch_core benchmark::benchmark benchmark::benchmark_main)

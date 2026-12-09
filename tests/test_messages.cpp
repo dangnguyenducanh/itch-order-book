@@ -13,35 +13,13 @@
 #include "itch/count.hpp"
 #include "itch/messages.hpp"
 #include "itch/reader.hpp"
+#include "builders.hpp"
 
 using namespace itch;
 
 namespace {
 
-// Builds one payload field by field, big-endian, exactly as the spec tables list the fields.
-class Buf {
- public:
-  Buf& u8(uint8_t v) { s_.push_back(char(v)); return *this; }
-  Buf& ch(char v) { return u8(uint8_t(v)); }
-  Buf& be(uint64_t v, int bytes) {
-    for (int i = bytes - 1; i >= 0; --i) s_.push_back(char((v >> (8 * i)) & 0xff));
-    return *this;
-  }
-  Buf& u16(uint64_t v) { return be(v, 2); }
-  Buf& u32(uint64_t v) { return be(v, 4); }
-  Buf& u48(uint64_t v) { return be(v, 6); }
-  Buf& u64(uint64_t v) { return be(v, 8); }
-  Buf& alpha(const std::string& t, size_t n) {  // left-justified, space padded (Data Types)
-    std::string x = t;
-    x.resize(n, ' ');
-    s_ += x;
-    return *this;
-  }
-  const std::string& str() const { return s_; }
-
- private:
-  std::string s_;
-};
+using tb::Buf;
 
 constexpr uint64_t kTs = (uint64_t(1) << 32) + 0x01020304;  // needs more than 32 bits: guards be48
 constexpr uint16_t kLocate = 0x0A0B, kTracking = 0x0C0D;

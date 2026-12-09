@@ -1,0 +1,298 @@
+#pragma once
+// The fast order book: every stock at once, full depth, no allocation after the Stock Directory messages.
+//
+// Data structures and why (SPEC 3.3):
+//   * Orders: OrderMap (order_map.hpp), open addressing, order stored inline in the slot.
+//   * Price levels: per stock and side, one contiguous vector of Level{price, qty} sorted worst to best, so the
+//     best price is the LAST element. Most adds, cancels and executions land within a few ticks of the touch.
+//     Scanning from the back finds them after a few compares, and inserting or erasing near the back shifts only
+//     the few levels behind it. Contiguous 8-byte levels fill cache lines. Reading the best price is back().
+//   * Books: one array indexed by stock locate. Locates are dense integers that start at 1 (ITCH, Architecture),
+//     so there is no hash lookup by symbol name on the hot path.
+//   * Allocation: level vectors reserve their capacity when the stock's R message arrives. After that an insert
+//     only moves elements inside that capacity. A run that outgrows a reserve is not wrong, but it allocates, so
+//     it is counted (internal.level_realloc) and the allocation counter in alloc_counter.cpp sees it too.
+//
+// Semantics (SPEC 3.2): remaining shares of an order = added - executed - cancelled. E and C reduce the order at
+// its resting price. U removes the old order and adds a replacement with the OLD order's side and locate (the message
+// carries neither). A level exists if and only if its quantity is above zero.
+//
+// Template parameters: Scan = how a price is found in a level vector (ablation V5 swaps it); kStats = per-stock
+// bookkeeping, probe statistics and the locked/crossed check (a benchmark build can switch them off).
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+
+#include "itch/book_common.hpp"
+#include "itch/order_map.hpp"
+
+namespace itch {
+
+// Level search used by the fast book: scan from the back (the best price) towards the worst.
+struct LinearScan {
+  // `v` is sorted worst..best. Returns the index i such that every level in [i, n) is strictly better than `price`
+  // and v[i-1] (if any) is not. So v[i-1].price == price means "found", otherwise `price` belongs at index i.
+  template <bool kBid>
+  static size_t lower(const Level* v, size_t n, uint32_t price) {
+    size_t i = n;
+    while (i > 0 && (kBid ? v[i - 1].price > price : v[i - 1].price < price)) --i;
+    return i;
+  }
+};
+
+template <class Scan = LinearScan, bool kStats = true>
+class Books {
+ public:
+  static constexpr size_t kLocates = size_t(1) << 16;  // locate is a 16-bit field
+
+  // Checks of the book's own invariants. All should stay 0; the differential test fails if one is not.
+  struct Internal {
+    uint64_t level_inconsistent = 0;  // an order's level was missing or too small (never expected)
+    uint64_t level_overflow = 0;      // a level quantity above 2^32-1 (Level.qty is 32 bit)
+    uint64_t level_realloc = 0;       // a level vector outgrew its reserve, i.e. it allocated
+  };
+  struct Totals {
+    uint64_t live = 0, peak_live = 0, max_ref = 0;
+    uint32_t max_levels = 0;  // most levels on one side of one stock
+  };
+
+  // map_bits: the order map has 2^map_bits slots. level_reserve: levels reserved per side per stock.
+  Books(unsigned map_bits, size_t level_reserve) : reserve_(level_reserve), map_(map_bits), books_(kLocates) {}
+
+  Counters counters;
+  Internal internal;
+  Totals totals;
+
+  // ---- handlers called by dispatch() ----------------------------------------------------------------------
+
+  // R: the stock exists from now on. This is the only place that allocates (the reserve calls).
+  void directory(uint16_t locate, std::string_view stock) {
+    Book& b = books_[locate];
+    if (b.active) {
+      ++counters.dup_directory;
+      return;
+    }
+    b.active = true;
+    std::memcpy(b.stock, stock.data(), 8);
+    b.bid.reserve(reserve_);
+    b.ask.reserve(reserve_);
+  }
+
+  void trading_state(uint16_t locate, char state) { books_[locate].state = state; }
+
+  void add(uint16_t locate, uint64_t ref, char side, uint32_t shares, uint32_t price) {
+    Book& b = books_[locate];
+    if (!b.active) {
+      ++counters.unknown_locate;
+      return;
+    }
+    add_order(b, locate, ref, side, shares, price);
+  }
+
+  // E, C and X: take `shares` off the order. When none remain the order and its slot are gone.
+  void reduce(uint16_t locate, uint64_t ref, uint32_t shares) {
+    Order* o = map_.find(ref);
+    if (!o) {
+      ++counters.unknown_ref;
+      return;
+    }
+    if (o->locate != locate) ++counters.locate_mismatch;
+    Book& b = books_[o->locate];
+    if (shares > o->shares) {
+      ++counters.over_reduction;
+      shares = o->shares;  // clamp: an order cannot go below zero
+    }
+    take_from_level(b, o->side, o->price, shares);
+    o->shares -= shares;
+    if (o->shares == 0) {
+      map_.erase(o);
+      end_order(b);
+      if constexpr (kStats) ++b.st.ended_reduce;
+    } else if constexpr (kStats) {
+      ++b.st.partial_reductions;
+    }
+    after_change(b);
+  }
+
+  void remove(uint16_t locate, uint64_t ref) {
+    Order* o = map_.find(ref);
+    if (!o) {
+      ++counters.unknown_ref;
+      return;
+    }
+    if (o->locate != locate) ++counters.locate_mismatch;
+    Book& b = books_[o->locate];
+    take_from_level(b, o->side, o->price, o->shares);
+    map_.erase(o);
+    end_order(b);
+    if constexpr (kStats) ++b.st.ended_delete;
+    after_change(b);
+  }
+
+  // U: the old order disappears completely, then an order with the replacement ref, size and price takes its place.
+  // Erase first, so a replace that reuses the same ref number also works.
+  void replace(uint16_t locate, uint64_t ref, uint64_t new_ref, uint32_t shares, uint32_t price) {
+    Order* o = map_.find(ref);
+    if (!o) {
+      ++counters.unknown_ref;
+      return;
+    }
+    if (o->locate != locate) ++counters.locate_mismatch;
+    const uint16_t loc = o->locate;
+    const char side = static_cast<char>(o->side);
+    Book& b = books_[loc];
+    take_from_level(b, side, o->price, o->shares);
+    map_.erase(o);
+    end_order(b);
+    if constexpr (kStats) ++b.st.ended_replace;
+    add_order(b, loc, new_ref, side, shares, price);
+  }
+
+  // ---- read access (tests, comparison, the CLI) -----------------------------------------------------------
+
+  bool active(uint16_t locate) const { return books_[locate].active; }
+  std::string_view stock(uint16_t locate) const { return {books_[locate].stock, 8}; }
+  char state(uint16_t locate) const { return books_[locate].state; }
+  uint64_t live(uint16_t locate) const { return books_[locate].live; }
+  const SymStats& sym_stats(uint16_t locate) const { return books_[locate].st; }
+  size_t order_count() const { return map_.size(); }
+  const MapStats& map_stats() const { return map_.stats(); }
+  size_t map_capacity() const { return map_.capacity(); }
+
+  // Levels of one side, best first (the same order as the reference book).
+  void levels(uint16_t locate, char side, std::vector<Level>& out) const {
+    const Book& b = books_[locate];
+    const std::vector<Level>& v = side == 'B' ? b.bid : b.ask;
+    out.assign(v.rbegin(), v.rend());
+  }
+  bool best(uint16_t locate, char side, Level& out) const {
+    const Book& b = books_[locate];
+    const std::vector<Level>& v = side == 'B' ? b.bid : b.ask;
+    if (v.empty()) return false;
+    out = v.back();
+    return true;
+  }
+  bool find_order(uint64_t ref, Order& out) const {
+    const Order* o = map_.find(ref);
+    if (!o) return false;
+    out = *o;
+    return true;
+  }
+  template <class F>
+  void for_each_order(F&& f) const {
+    map_.for_each(f);
+  }
+
+ private:
+  struct Book {
+    std::vector<Level> bid;  // ascending price: best (highest) bid last
+    std::vector<Level> ask;  // descending price: best (lowest) ask last
+    SymStats st;
+    uint64_t live = 0;
+    char stock[8] = {};
+    char state = 0;  // last trading state from H; 0 until one arrives
+    bool active = false;
+  };
+
+  void add_order(Book& b, uint16_t locate, uint64_t ref, char side, uint32_t shares, uint32_t price) {
+    if (side != 'B' && side != 'S') {
+      ++counters.bad_side;
+      return;
+    }
+    if (shares == 0) {
+      ++counters.zero_shares;
+      return;
+    }
+    switch (map_.insert(Order{ref, price, shares, locate, static_cast<uint8_t>(side)})) {
+      case Insert::kOk:
+        break;
+      case Insert::kDuplicate:
+        ++counters.dup_add;
+        return;
+      case Insert::kBadRef:
+        ++counters.bad_ref;
+        return;
+      case Insert::kFull:
+        // Past load factor 0.5 the table would slow down and the run is no longer a fair measurement: stop.
+        throw std::runtime_error("order map full: raise the map size (--map-bits)");
+    }
+    if (side == 'B') level_add<true>(b.bid, price, shares);
+    else level_add<false>(b.ask, price, shares);
+    ++b.live;
+    if constexpr (kStats) {
+      ++b.st.created;
+      if (b.live > b.st.peak_live) b.st.peak_live = b.live;
+      if (++totals.live > totals.peak_live) totals.peak_live = totals.live;
+      if (ref > totals.max_ref) totals.max_ref = ref;
+    }
+    after_change(b);
+  }
+
+  void end_order(Book& b) {
+    --b.live;
+    if constexpr (kStats) --totals.live;
+  }
+
+  // A level changed. Count it if the touch is now locked or crossed while the stock is in state T (trading).
+  void after_change(const Book& b) {
+    if constexpr (kStats) {
+      if (b.state == 'T' && !b.bid.empty() && !b.ask.empty()) {
+        const uint32_t bb = b.bid.back().price, aa = b.ask.back().price;
+        if (bb == aa) ++counters.locked;
+        else if (bb > aa) ++counters.crossed;
+      }
+    }
+  }
+
+  template <bool kBid>
+  void level_add(std::vector<Level>& v, uint32_t price, uint32_t shares) {
+    const size_t i = Scan::template lower<kBid>(v.data(), v.size(), price);
+    if (i > 0 && v[i - 1].price == price) {
+      uint32_t& q = v[i - 1].qty;
+      if constexpr (kStats) {
+        if (__builtin_add_overflow(q, shares, &q)) {
+          ++internal.level_overflow;
+          q = UINT32_MAX;
+        }
+      } else {
+        q += shares;
+      }
+      return;
+    }
+    if (v.size() == v.capacity()) ++internal.level_realloc;  // the insert below allocates
+    v.insert(v.begin() + static_cast<ptrdiff_t>(i), Level{price, shares});
+    if constexpr (kStats) {
+      if (v.size() > totals.max_levels) totals.max_levels = static_cast<uint32_t>(v.size());
+    }
+  }
+
+  template <bool kBid>
+  void level_sub(std::vector<Level>& v, uint32_t price, uint32_t shares) {
+    const size_t i = Scan::template lower<kBid>(v.data(), v.size(), price);
+    if (i == 0 || v[i - 1].price != price) {
+      ++internal.level_inconsistent;
+      return;
+    }
+    Level& l = v[i - 1];
+    if (l.qty <= shares) {
+      if (l.qty < shares) ++internal.level_inconsistent;
+      v.erase(v.begin() + static_cast<ptrdiff_t>(i - 1));  // quantity zero: the level ceases to exist
+    } else {
+      l.qty -= shares;
+    }
+  }
+
+  void take_from_level(Book& b, uint8_t side, uint32_t price, uint32_t shares) {
+    if (side == 'B') level_sub<true>(b.bid, price, shares);
+    else level_sub<false>(b.ask, price, shares);
+  }
+
+  size_t reserve_;
+  OrderMap<kStats> map_;
+  std::vector<Book> books_;
+};
+
+}  // namespace itch

@@ -261,8 +261,8 @@ CPU, and ignores prefetch instructions. Every change was confirmed with a whole-
 | Fix 1: prefetch the order slot 8 messages ahead | the miss is a latency stall on a random slot of a 201 MB table; the next refs are readable early | `lookahead.hpp` | 12.11 to 22.75 M msg/s; p50 145.9 to 36.4 ns; p99 519.8 to 310.9 ns; order map 100.3 to 10.4 ns per call | `results/perf/p1_p2_prefetch.json` |
 | Fix 2: prefetch the level tails too | after fix 1 the level code is the largest section (28.4 ns per call) | also prefetch the last line of both level vectors of the stock | 22.75 to 25.48 M msg/s; p99 310.9 to 220.3 ns; level code 43.4 (V3) to 17.8 ns per call | same file, `results/profile_final_sections.json` |
 
-Instruction count went up with fix 1 (callgrind: 5.37 G against 4.19 G for the same 20M messages; the hop costs about 33
-instructions per message) and the program got twice as fast: the time was waiting, not work. Fix 1 and 2 are both
+Instruction count went up with fix 1 (callgrind: 5.37 G against 4.19 G for the same 20M messages, 59 more per message; the
+hop itself costs 33 of them, `results/profile_p1.txt`) and the program got twice as fast: the time was waiting, not work. Fix 1 and 2 are both
 replay-only. The prefetch depth was chosen in development runs on the first 120M messages: 64 ns per message at
 depth 1, 55 at 2, 46 at 4, 41 at 8, 41-42 at 16 and 32; depth 8 is where it stops improving (not a committed result file).
 
@@ -369,6 +369,9 @@ scripts/run_profile.sh v0 | p1 | final  # callgrind and section timers (see PERF
 
 python tools/report.py                  # every table and the CV bullet in this README
 ```
+
+If linking GoogleTest fails with `undefined reference to __cxa_call_terminate@CXXABI_1.3.15` (a conda GoogleTest built
+against a newer libstdc++ than the compiler), add `-DCMAKE_EXE_LINKER_FLAGS="-L<env>/lib -Wl,-rpath,<env>/lib"` to the cmake line.
 
 The scripts pin to core 2 for timing (`taskset -c 2`) and use other cores for slow checks; change `-c` to any quiet core of your
 machine. `-march=native` ties the binary to the CPU it was built on; there is no AVX-512 code. Debug builds with

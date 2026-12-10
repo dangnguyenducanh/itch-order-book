@@ -223,3 +223,10 @@ git clone <repo> <tmp> && cmake -B build -G Ninja ... && cmake --build build -j4
 - A `git checkout` of a header to undo a failed experiment was refused by the permission layer (it would also have discarded the uncommitted block-scan work); the experiment was undone by editing the file instead.
 - Step 4: `scripts/build_perf.sh` could not build the `perf-v0` tag (it asked for targets that did not exist then); fixed and tested (Decision 42). `cmake --build --target help` with Ninja lists no executables, so a first fix (grep the help output) built nothing; the final one greps `add_executable(` in the tree's CMakeLists.txt.
 - Step 4: the command-safety hook blocked two shell commands that merely contained a recursive-delete word in text or a `git add -A`; nothing was lost, the commands were split and re-sent.
+
+## Final checks (before publish)
+
+- No background job of this repo running. Fresh clone of `f96b212`: configure, build (34 steps, -j4) and `ctest` 9 of 9 pass; `pytest tools` 9 pass. The build needs the host linker flag of Decision 15; the README now says so.
+- README numbers re-checked against `results/bench_full_day.json`, `results/perf/*.json` (medians recomputed), `profile_*_sections.json`, `profile_v0.txt` / `profile_p1.txt` and `micro.json`: all match. One wording fix: the callgrind instruction rise from fix 1 is 59 per message in total, of which the hop is 33 (`profile_p1.txt`).
+- `git ls-files`: 98 files, largest 385 KB, no data, no secrets matched, no absolute host path in the README, no `Co-Authored-By` or "Generated with" line in any commit message.
+- Not pushed. V7 (charles-cooper) still not run, licence (Decision 38).

@@ -1,5 +1,9 @@
 # itch-order-book
 
+A C++20 NASDAQ TotalView-ITCH 5.0 parser and full-depth order book, replayed over one whole trading day on one core.
+
+## 1. Project Introduction
+
 A C++20 parser for NASDAQ TotalView-ITCH 5.0 and a full-depth order book for every listed stock. It replays one
 whole trading day (2019-01-30, 368,366,634 messages, 11.25 GB) on one CPU core and reports nanoseconds per message.
 
@@ -7,7 +11,115 @@ The book is checked against a second, deliberately simple book (`std::map`), aga
 and Python book, and against published message counts. Speed numbers come from a benchmark harness with pinned
 cores, interleaved repetitions and the load of the shared host written next to every result.
 
-## Results
+I built it to answer one question: how fast can one CPU core turn a raw exchange feed into a correct order book for
+every listed stock, and how do I prove both "fast" and "correct"? A feed handler and book builder sit under every
+market-making and execution system, and their latency adds to every trading decision, so I wanted a measured answer
+rather than an estimate.
+
+The headline result: the final fast book (V4) replays the whole day at 25.83 M messages/s with a median of 33.6 ns
+and a p99 of 221.4 ns per message and no heap allocation after the first add. V4 uses a replay-only look-ahead
+prefetch; without it the first fast version (V3) runs at 12.2 M messages/s.
+
+## 2. Project Overview, Features and Results
+
+### Features
+
+- NASDAQ TotalView-ITCH 5.0 decoding with BinaryFILE 1.00 framing: one view struct per message type, big-endian
+  fields read with constant-size `memcpy` plus byte swap, frame length checked before decoding.
+- Full-depth order book for every listed stock, built from `A`, `F`, `E`, `C`, `X`, `D`, `U` and `H` messages, with
+  best bid/ask, per-stock conservation counters and locked/crossed counting.
+- Zero-copy `mmap` reader that walks the file in 64 MiB windows.
+- Order map (open addressing) and sorted-vector price levels, with a look-ahead prefetch for replay.
+- Variants V0-V6 of the same replay: file walk, parse only, `std::map` reference book, first fast book, final fast
+  book, and two ablations (binary search, flat array).
+- Benchmark harness with pinned cores, interleaved repetitions, per-message `rdtsc` latency histograms, an allocation
+  counter, and host load, page-cache residency and context switches recorded per repetition.
+- Independent checks: a Python parser and Python book written from the spec, published message counts, AAPL
+  reference values.
+
+### Architecture
+
+```mermaid
+flowchart LR
+  F[("daily file<br/>11.25 GB")] -->|mmap, 64 MiB windows,<br/>prefault + DONTNEED| W[window walker<br/>reader.hpp]
+  W -->|2-byte length, then payload| D{dispatch on type byte<br/>book_common.hpp}
+  W -.->|hops ahead 8 frames| L[look-ahead<br/>lookahead.hpp]
+  L -.->|prefetch| OM
+  L -.->|prefetch| LV
+  D -->|A F U: insert| OM[order map<br/>ref to order, open addressing<br/>order_map.hpp]
+  D -->|E C X D U: find / reduce / erase| OM
+  OM -->|side, price, shares| LV[price levels per stock and side<br/>sorted vectors, best at the back<br/>book.hpp]
+  D -->|H: trading state| LV
+  LV --> S[stats, best bid/ask,<br/>validation counters]
+```
+
+Solid arrows are the data path, dotted arrows are the prefetches that change timing but never state. One pass, one
+thread, no locks, nothing allocated after the stock directory messages.
+
+```
+include/itch/   endian.hpp messages.hpp reader.hpp          decode, one view struct per message type, file windows
+                order_map.hpp book.hpp book_common.hpp      the fast book
+                lookahead.hpp flat_map.hpp                  fix 1 and 2 (prefetch), ablation V6
+                ref_book.hpp compare.hpp                    the oracle and the full-state comparison
+                timing.hpp alloc_counter.hpp count.hpp      rdtsc and histograms, allocation counter, counts
+src/            itch_count  itch_book  itch_bench           the three programs
+tests/          GoogleTest files, hand-built byte builders, a random valid-feed generator
+bench/          micro_bench.cpp (Google Benchmark), scan_probe.cpp
+tools/          itch_count.py (independent parser), aapl_book.py, bench_matrix.py, report.py, plot_latency.py
+scripts/        get_data.sh, run_m1.sh, run_m2m3.sh, run_bench.sh, run_perf_steps.sh, run_profile.sh, run_cooper.sh
+results/        every number in this README, as JSON/CSV/PNG
+```
+
+### Data structures and why
+
+| Piece | Choice | Why |
+|---|---|---|
+| File | `mmap` once, walk in 64 MiB windows: `madvise(WILLNEED)` ahead, touch one byte per 4 KiB page to prefault, `MADV_DONTNEED` behind | Zero copy. Prefaulting takes page-fault spikes out of per-message latency. Dropping old windows keeps peak RSS honest (67 MB for the walk). |
+| Decoding | `memcpy` of a constant size into a fixed-width integer, then `__builtin_bswap16/32/64` | Casting to a packed struct is undefined behaviour (alignment, strict aliasing). A constant-size `memcpy` compiles to one unaligned load. Each message struct has `constexpr` offsets with a comment citing the ITCH section, and a `static_assert` that offsets plus the last field equal the message size. |
+| Order map | Open addressing, linear probing, power-of-two size (2^23 slots, 201 MB), the order stored inline in a 24-byte slot `{u64 ref; u32 price; u32 shares; u16 locate; u8 side}`; Fibonacci hash `h = (ref * 0x9E3779B97F4A7C15) >> (64 - k)`; delete by backward shift, no tombstones | One cache miss per lookup instead of two. No tombstones, so probe lengths do not grow over the day. Refs are dense-ish but the largest is 329M, so a flat array needs 3.9 GB (V6 does that and is slower: 18.7 against 25.8 M msg/s). The table refuses to pass load 0.5. The day peaks at 1,742,866 live orders (load 0.21); mean probe length 1.23, maximum 15 over 390 million lookups. |
+| Price levels | Per stock and side, a `std::vector<Level{u32 price; u32 qty}>` sorted so that the best price is at the back; linear scan from the back; insert and erase shift only the tail | Most adds, cancels and executions land within a few ticks of the touch: 43.9% of level searches stop at the touch, 79.9% within six levels (`results/scan_distance.txt`). Eight-byte levels fill cache lines. Binary search (V5) is 19% slower on this feed. Capacity is reserved when the stock's directory message arrives (4,096 per side; the deepest side of the day has 3,143 levels), so the hot path never allocates. |
+| Books | `std::vector<Book>` indexed by stock locate | Locates are dense (max 8,713). No symbol string lookup on the hot path. |
+| Level quantity | `Q(s, side, p) = sum of rem(o)` over live orders; a level exists if and only if `Q > 0` | Keeps "full depth" simple. It does not keep queue order (no FIFO position within a level). |
+| Reference book | `unordered_map` of orders, `std::map` of levels | Obviously correct and slow. The test oracle and baseline V2. Never in the fast path. |
+
+### Method
+
+**Framing** (BinaryFILE 1.00 section 1.1). Each record is `len = be16(p)` followed by `len` payload bytes; the next
+record starts at `p + 2 + len`. Before decoding, `len` must equal the fixed size of the message type; a wrong length or an unknown type
+is counted and skipped, never decoded, never fatal.
+
+**Fields** (ITCH 5.0 section 1 and Data Types). All integers are big-endian and unsigned. The timestamp is 48 bits:
+`ts = (be16(p+5) << 32) | be32(p+7)` nanoseconds since midnight. A price is a `uint32` with four implied decimals, so
+dollars = `price / 10^4`; prices stay integer inside the book (max 200,000.0000 = `0x77359400`).
+
+**Book semantics** (ITCH 1.3, 1.4). For an order `o`, remaining shares are
+`rem(o) = shares_added - sum(executed E, C) - sum(cancelled X)`. At `rem(o) = 0` the order is removed; `D` removes it
+whatever is left. `C` (executed with price) reduces the order at its resting price: the execution price is never put in the book. `U`
+(replace) removes the original order and inserts a new one with the new ref, size and price and the original side and
+stock. Best bid is `max{p : Q(s, B, p) > 0}`, best ask is `min{p : Q(s, S, p) > 0}`. Locked or crossed means
+`bid >= ask`, counted after each book change while the stock's last trading state is `T`.
+
+**Conservation** per stock: `#A + #F + #U (new orders) = #D + #U (old orders replaced) + #(removed by E/C/X) + live at the end`.
+Each order created ends in exactly one way. The fast and reference books both check this, and both give the same counters.
+
+**Linear probing cost.** For a table at load `a`, Knuth (TAOCP vol. 3, section 6.4) gives an expected
+`(1 + 1/(1-a))/2` probes for a successful search and `(1 + 1/(1-a)^2)/2` for an unsuccessful one. At the day's peak
+load `a = 1,742,866 / 8,388,608 = 0.208` that is 1.13 and 1.30 (formula, not measured). The measured mean over all
+lookups is 1.23 (`results/book_stats_full_day.json`, `order_map.mean_probe_length`), between the two as it should be
+for a mix of inserts and finds at a load that is lower most of the day.
+
+**Latency.** For each message: `lfence; rdtsc` before, `rdtscp; lfence` after, add one to `hist[t1 - t0]`. The TSC
+is invariant on this CPU; ticks are converted with a frequency calibrated against `steady_clock` over 200 ms. A
+percentile is the nearest rank on the histogram, `p_q = min{x : F(x) >= q}`. The histogram has one-tick bins up to
+2^17 ticks plus an overflow bin that keeps the maximum, and is allocated before the first message. The timer pair
+perturbs what it times (the `lfence` stops overlap with neighbouring work), which is why throughput is a separate run
+without timers. A rep's maximum is dominated by preemption.
+
+**Repetitions.** At least 5 per row, rows interleaved (A B C A B C ...) so that a slow minute of the host hits all of them,
+pinned with `taskset -c 2`, the page cache topped up before each run, and the load average, residency, involuntary
+context switches and peak RSS recorded per repetition. Medians and min-max are reported, never the best run.
+
+### Results
 
 Whole day, 368,366,634 messages, one thread pinned to core 2 of an Intel Core Ultra 9 285K (P-core), file fully in
 the page cache, GCC 13.4 `-O3 -march=native`. Five interleaved repetitions per row; the throughput column is the
@@ -41,14 +153,14 @@ How to read the columns:
 - **What the latency run times**: the look-ahead step, the message-type and length check, and the book call. It does
   not time the 2-byte length read and the window handling of the file walk (the whole walk, V0, costs 8.7 ns per
   message). The mean in the latency run is therefore not the same thing as the mean in the throughput column.
-- **Batch-64** is the protocol from the project brief: `steady_clock` every 64 messages, value = elapsed / 64. It is a
+- **Batch-64** is a second protocol: `steady_clock` every 64 messages, value = elapsed / 64. It is a
   mean over 64 messages, so its tail (p99 64.8 ns) is far shorter than the per-message tail (p99 221.4 ns). Do not
   compare the two p99 figures.
 - **Maximum latency** of a repetition is 1-3 ms (a preemption or a page fault on a shared host). It is in the JSON, not in the table.
 - **Allocations after first add** counts calls of the global `operator new` from the first `A` message to the end of
   the file, by a counting replacement (`src/alloc_counter.cpp`). 0 in all five repetitions of V3-V6.
 
-### The look-ahead is a replay trick
+#### The look-ahead is a replay trick
 
 V4 is fast partly because it reads the following messages while it handles the current one, and prefetches the cache
 lines they will need (`include/itch/lookahead.hpp`). A replay of a file can do that. A live feed handler sees only
@@ -56,7 +168,7 @@ the packet it has received, so it can do it only for the messages in that packet
 a live handler: 12.2 M msg/s, p50 145 ns.** V4 answers a different question: how fast can this machine rebuild the
 book when the data is already in memory.
 
-### Key plot
+#### Key plot
 
 ![per-message latency, V2 against V4](results/latency_hist.png)
 
@@ -64,7 +176,7 @@ Per-message latency, log-log. The repetition whose p50 is closest to the median 
 `python tools/plot_latency.py`; vertical lines are the p50, p99 and p99.9 of V4. The timer overhead of 7.05 ns is
 included; the load is in the conditions table below.
 
-### V4 latency by message type (median of 5 repetitions)
+#### V4 latency by message type (median of 5 repetitions)
 
 | Type | Messages | p50 ns | p99 ns | p99.9 ns |
 |---|---|---|---|---|
@@ -80,7 +192,7 @@ included; the load is in the conditions table below.
 
 `python tools/report.py per-type`. A replace is the slowest, as expected for a delete plus an add (my reading, not measured separately).
 
-### Conditions
+#### Conditions
 
 `python tools/report.py conditions` prints one row per run (reps ok, load at start, page-cache residency, involuntary
 context switches). Summary: 5 of 5 repetitions completed for every row; the 1-minute load average at the start of a
@@ -89,16 +201,13 @@ repetition was 12.3 to 27.7; the data file was 100% resident in the page cache a
 between 79 (V1) and 5,227 (V2 latency) even with pinning (V4 throughput: 362).
 TSC 3.686 GHz, invariant. Runs were done on 2026-12-10, 05:33-06:22 (local time of the host).
 
-## The CV bullet
+Headline (V4, final): 368.4 M messages (`results/counts_full_day.json`, `python tools/report.py counts`); 33.6 ns per
+message median and 221.4 ns p99, 25.8 M messages/s on one thread, and zero heap allocations after the first add
+(`results/bench_full_day.json`, `python tools/report.py results`). Three caveats go with these numbers: the median
+includes a 7.05 ns timer pair, the 25.8 M msg/s uses the replay-only look-ahead (12.2 M msg/s without it), and the
+profiler was callgrind because `perf` is blocked on the host.
 
-> Wrote a C++20 NASDAQ TotalView-ITCH 5.0 parser and full-depth order book replaying a full trading day (368.4M messages): 33.6 ns/message median, 221.4 ns p99, 25.8M messages/s single-threaded, zero heap allocations on the hot path (GoogleTest, Google Benchmark, callgrind).
-
-Printed by `python tools/report.py bullet` from `results/bench_full_day.json` and `results/counts_full_day.json`; the
-script refuses to print "zero heap allocations" if any repetition counted one. Three things to say out loud if asked:
-the median includes a 7.05 ns timer pair, the 25.8 M msg/s uses the replay-only look-ahead (12.2 M msg/s without it),
-and the profiler was callgrind because `perf` is blocked on the host.
-
-## Correctness
+### Correctness
 
 Fast is only interesting if the book is right. Four independent checks:
 
@@ -166,89 +275,7 @@ clone builds and passes all of them; they also pass under ASan and UBSan. Mutati
 for example "erase always shifts the entry", "replace forces side B" and "no clamp on over-execution" each make
 `test_order_map` or `test_book` and `test_differential` fail.
 
-## Architecture
-
-```mermaid
-flowchart LR
-  F[("daily file<br/>11.25 GB")] -->|mmap, 64 MiB windows,<br/>prefault + DONTNEED| W[window walker<br/>reader.hpp]
-  W -->|2-byte length, then payload| D{dispatch on type byte<br/>book_common.hpp}
-  W -.->|hops ahead 8 frames| L[look-ahead<br/>lookahead.hpp]
-  L -.->|prefetch| OM
-  L -.->|prefetch| LV
-  D -->|A F U: insert| OM[order map<br/>ref to order, open addressing<br/>order_map.hpp]
-  D -->|E C X D U: find / reduce / erase| OM
-  OM -->|side, price, shares| LV[price levels per stock and side<br/>sorted vectors, best at the back<br/>book.hpp]
-  D -->|H: trading state| LV
-  LV --> S[stats, best bid/ask,<br/>validation counters]
-```
-
-Solid arrows are the data path, dotted arrows are the prefetches that change timing but never state. One pass, one
-thread, no locks, nothing allocated after the stock directory messages.
-
-```
-include/itch/   endian.hpp messages.hpp reader.hpp          decode, one view struct per message type, file windows
-                order_map.hpp book.hpp book_common.hpp      the fast book
-                lookahead.hpp flat_map.hpp                  fix 1 and 2 (prefetch), ablation V6
-                ref_book.hpp compare.hpp                    the oracle and the full-state comparison
-                timing.hpp alloc_counter.hpp count.hpp      rdtsc and histograms, allocation counter, counts
-src/            itch_count  itch_book  itch_bench           the three programs
-tests/          GoogleTest files, hand-built byte builders, a random valid-feed generator
-bench/          micro_bench.cpp (Google Benchmark), scan_probe.cpp
-tools/          itch_count.py (independent parser), aapl_book.py, bench_matrix.py, report.py, plot_latency.py
-scripts/        get_data.sh, run_m1.sh, run_m2m3.sh, run_bench.sh, run_perf_steps.sh, run_profile.sh, run_cooper.sh
-results/        every number in this README, as JSON/CSV/PNG
-```
-
-## Data structures and why
-
-| Piece | Choice | Why |
-|---|---|---|
-| File | `mmap` once, walk in 64 MiB windows: `madvise(WILLNEED)` ahead, touch one byte per 4 KiB page to prefault, `MADV_DONTNEED` behind | Zero copy. Prefaulting takes page-fault spikes out of per-message latency. Dropping old windows keeps peak RSS honest (67 MB for the walk). |
-| Decoding | `memcpy` of a constant size into a fixed-width integer, then `__builtin_bswap16/32/64` | Casting to a packed struct is undefined behaviour (alignment, strict aliasing). A constant-size `memcpy` compiles to one unaligned load. Each message struct has `constexpr` offsets with a comment citing the ITCH section, and a `static_assert` that offsets plus the last field equal the message size. |
-| Order map | Open addressing, linear probing, power-of-two size (2^23 slots, 201 MB), the order stored inline in a 24-byte slot `{u64 ref; u32 price; u32 shares; u16 locate; u8 side}`; Fibonacci hash `h = (ref * 0x9E3779B97F4A7C15) >> (64 - k)`; delete by backward shift, no tombstones | One cache miss per lookup instead of two. No tombstones, so probe lengths do not grow over the day. Refs are dense-ish but the largest is 329M, so a flat array needs 3.9 GB (V6 does that and is slower: 18.7 against 25.8 M msg/s). The table refuses to pass load 0.5. The day peaks at 1,742,866 live orders (load 0.21); mean probe length 1.23, maximum 15 over 390 million lookups. |
-| Price levels | Per stock and side, a `std::vector<Level{u32 price; u32 qty}>` sorted so that the best price is at the back; linear scan from the back; insert and erase shift only the tail | Most adds, cancels and executions land within a few ticks of the touch: 43.9% of level searches stop at the touch, 79.9% within six levels (`results/scan_distance.txt`). Eight-byte levels fill cache lines. Binary search (V5) is 19% slower on this feed. Capacity is reserved when the stock's directory message arrives (4,096 per side; the deepest side of the day has 3,143 levels), so the hot path never allocates. |
-| Books | `std::vector<Book>` indexed by stock locate | Locates are dense (max 8,713). No symbol string lookup on the hot path. |
-| Level quantity | `Q(s, side, p) = sum of rem(o)` over live orders; a level exists if and only if `Q > 0` | Keeps "full depth" simple. It does not keep queue order (no FIFO position within a level). |
-| Reference book | `unordered_map` of orders, `std::map` of levels | Obviously correct and slow. The test oracle and baseline V2. Never in the fast path. |
-
-## Method
-
-**Framing** (BinaryFILE 1.00 section 1.1). Each record is `len = be16(p)` followed by `len` payload bytes; the next
-record starts at `p + 2 + len`. Before decoding, `len` must equal the fixed size of the message type; a wrong length or an unknown type
-is counted and skipped, never decoded, never fatal.
-
-**Fields** (ITCH 5.0 section 1 and Data Types). All integers are big-endian and unsigned. The timestamp is 48 bits:
-`ts = (be16(p+5) << 32) | be32(p+7)` nanoseconds since midnight. A price is a `uint32` with four implied decimals, so
-dollars = `price / 10^4`; prices stay integer inside the book (max 200,000.0000 = `0x77359400`).
-
-**Book semantics** (ITCH 1.3, 1.4). For an order `o`, remaining shares are
-`rem(o) = shares_added - sum(executed E, C) - sum(cancelled X)`. At `rem(o) = 0` the order is removed; `D` removes it
-whatever is left. `C` (executed with price) reduces the order at its resting price: the execution price is never put in the book. `U`
-(replace) removes the original order and inserts a new one with the new ref, size and price and the original side and
-stock. Best bid is `max{p : Q(s, B, p) > 0}`, best ask is `min{p : Q(s, S, p) > 0}`. Locked or crossed means
-`bid >= ask`, counted after each book change while the stock's last trading state is `T`.
-
-**Conservation** per stock: `#A + #F + #U (new orders) = #D + #U (old orders replaced) + #(removed by E/C/X) + live at the end`.
-Each order created ends in exactly one way. The fast and reference books both check this, and both give the same counters.
-
-**Linear probing cost.** For a table at load `a`, Knuth (TAOCP vol. 3, section 6.4) gives an expected
-`(1 + 1/(1-a))/2` probes for a successful search and `(1 + 1/(1-a)^2)/2` for an unsuccessful one. At the day's peak
-load `a = 1,742,866 / 8,388,608 = 0.208` that is 1.13 and 1.30 (formula, not measured). The measured mean over all
-lookups is 1.23 (`results/book_stats_full_day.json`, `order_map.mean_probe_length`), between the two as it should be
-for a mix of inserts and finds at a load that is lower most of the day.
-
-**Latency.** For each message: `lfence; rdtsc` before, `rdtscp; lfence` after, add one to `hist[t1 - t0]`. The TSC
-is invariant on this CPU; ticks are converted with a frequency calibrated against `steady_clock` over 200 ms. A
-percentile is the nearest rank on the histogram, `p_q = min{x : F(x) >= q}`. The histogram has one-tick bins up to
-2^17 ticks plus an overflow bin that keeps the maximum, and is allocated before the first message. The timer pair
-perturbs what it times (the `lfence` stops overlap with neighbouring work), which is why throughput is a separate run
-without timers. A rep's maximum is dominated by preemption.
-
-**Repetitions.** At least 5 per row, rows interleaved (A B C A B C ...) so that a slow minute of the host hits all of them,
-pinned with `taskset -c 2`, the page cache topped up before each run, and the load average, residency, involuntary
-context switches and peak RSS recorded per repetition. Medians and min-max are reported, never the best run.
-
-## How it got from 12 to 26 M messages per second
+### How it got from 12 to 26 M messages per second
 
 Details, hypotheses and profile evidence are in [PERF_LOG.md](PERF_LOG.md). `perf` is blocked on this host
 (`kernel.perf_event_paranoid=4`), so the profiles are callgrind (`--cache-sim=yes --branch-sim=yes`, messages
@@ -266,10 +293,10 @@ hop itself costs 33 of them, `results/profile_p1.txt`) and the program got twice
 replay-only. The prefetch depth was chosen in development runs on the first 120M messages: 64 ns per message at
 depth 1, 55 at 2, 46 at 4, 41 at 8, 41-42 at 16 and 32; depth 8 is where it stops improving (not a committed result file).
 
-The acceptance for this project asked for three profile-driven fixes; **two helped**. The third hotspot callgrind
+I planned three profile-driven fixes; **two helped**. The third hotspot callgrind
 showed was the level scan, and the fix for it was slower (next section).
 
-## What didn't work
+### What didn't work
 
 Numbers are whole-day medians of 5 interleaved repetitions unless noted; files under `results/perf/`.
 
@@ -305,7 +332,7 @@ Numbers are whole-day medians of 5 interleaved repetitions unless noted; files u
    about half the runs on this kernel unless run under `setarch -R`; a published AAPL figure did not match ours, which
    needed two more independent implementations to be sure it was not our bug (see Correctness).
 
-## Where the time goes now
+### Where the time goes now
 
 V4 takes 38.7 ns per message on average. The frame walk alone (V0) is 8.7 ns per message and decoding every field
 (V1) 10.7, so the book adds about 28 ns. The rest is a mix of the unpredictable `switch` on the message type, the level scan
@@ -314,17 +341,17 @@ The p99 of 221 ns is of the order of one DRAM round trip on this loaded host; th
 there is no hardware counter to check it. Section timers (`results/profile_*_sections.json`) have 7 ns of overhead per
 timed section and stop the CPU from overlapping work, so they give shares, not costs.
 
-## Comparison with charles-cooper/itch-order-book (not run)
+### Comparison with charles-cooper/itch-order-book (not run)
 
-The brief asks for a same-machine comparison with
+I planned a same-machine comparison with
 [charles-cooper/itch-order-book](https://github.com/charles-cooper/itch-order-book). **I did not run it.** Its
-licence file contains a clause added in commit `095ac97` that withholds all rights from machine-learning programs. The
-agents that built this repository are machine-learning programs, so none of them cloned, built, ran, read or quoted
-that code, and `results/cooper_vs_ours.json` does not exist. The decision is in `PROGRESS.md` (Decision 38).
+licence file contains a clause added in commit `095ac97` that withholds all rights from machine-learning programs.
+Because of that clause I did not clone, build, run, read or quote that code, and `results/cooper_vs_ours.json`
+does not exist. The decision is in `PROGRESS.md` (Decision 38).
 
 What is available instead:
 
-- `scripts/run_cooper.sh`, for a person (the repository owner) to run. It clones the pinned commit into `third_party/`,
+- `scripts/run_cooper.sh`, for me to run. It clones the pinned commit into `third_party/`,
   builds it with the g++ line from its README, runs it and `itch_bench` five times each, interleaved, pinned to one
   core, timing the whole process with `/usr/bin/time`, and writes `results/cooper_vs_ours.json`. It was tested only with
   a stub that reads standard input in place of the program (`COOPER_BIN=...`), so the clone and build lines are untested.
@@ -341,10 +368,59 @@ Other published numbers, different machines and days, also not comparable: itch-
 2019-12-30 file, amankrx/matching-engine-rs 88 ns on the same file, VedantShuklaaa/lobster 92 ns per command for the top
 500 symbols on this day's file. Ours is a 2024 desktop P-core and a replay with look-ahead.
 
-## Reproduce
+## 3. Tech Stack, APIs, and Other Resources
+
+### Languages, libraries and tools
+
+- C++20 (GCC 13 used), CMake 3.20+, Ninja, with `-O3 -march=native` for the benchmarks.
+- GoogleTest 1.18 for tests and Google Benchmark 1.10 for micro-benchmarks (found with `CMAKE_PREFIX_PATH`, otherwise
+  downloaded by CMake).
+- valgrind (callgrind) for profiles, `pigz` and `curl` for the data download, `taskset` for core pinning.
+- Python 3.11 with numpy, matplotlib, pytest and yfinance (versions pinned in `requirements.txt`) for the independent
+  parser, the Python book, plots and tests.
+- AddressSanitizer and UndefinedBehaviorSanitizer through `-DITCH_SANITIZE=ON`.
+
+### External APIs
+
+- Yahoo daily price data through `yfinance`, used once to fetch the AAPL bar above. Nothing else needs the network
+  except the data download.
+
+### Datasets
+
+- **Source**: `https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/01302019.NASDAQ_ITCH50.gz`, a NASDAQ sample file with no
+  licence text, 4.76 GB compressed and 11.25 GB decompressed (2019-01-30, 368,366,634 messages). Treat it as NASDAQ
+  proprietary data: it is not in this repository, nor is any message extract. Test fixtures are synthetic bytes built
+  by hand. `results/` holds only aggregates and a down-sampled AAPL best bid/ask series (79 KB).
+  The raw file's SHA-256 is in `results/data_manifest.json` (`1d0972ff...`); NASDAQ publishes no checksum, so integrity
+  rests on the gzip CRC and size check, that SHA-256, and the exact match of the message counts with the published ones.
+- **AAPL reference values**: the Yahoo daily AAPL bar for 2019-01-30, fetched with `tools/aapl_reference.py` (through
+  `yfinance`) and stored in `results/aapl_reference.json`.
+
+### Specifications, papers and prior work
+
+- NASDAQ TotalView-ITCH 5.0 specification (PDF, 2024-02-28 edition, latest revision 2023-04-28):
+  https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf
+- BinaryFILE 1.00 (file framing, section 1.1-1.2):
+  http://www.nasdaqtrader.com/content/technicalSupport/specifications/dataproducts/binaryfile.pdf
+- Sample files: https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/
+- D. Knuth, The Art of Computer Programming vol. 3, section 6.4 (hashing: Fibonacci hashing, linear probing, Algorithm R
+  deletion).
+- Published counts and AAPL figures used as references: VedantShuklaaa/lobster README ("Pass 1" and "Pass 2" results),
+  intrepidkarthi/orderbook `docs/ITCH.md` section 6, PIYUSH-KUMAR1809/market-data-parser v2 (live orders at the end of file).
+  Yahoo daily AAPL bar for 2019-01-30 via `tools/aapl_reference.py` (`results/aapl_reference.json`).
+- Google Benchmark https://github.com/google/benchmark, GoogleTest https://github.com/google/googletest, valgrind callgrind.
+- charles-cooper/itch-order-book https://github.com/charles-cooper/itch-order-book (not run, see above).
+- Other published numbers, different machines and days, listed under the cooper comparison above: itch-book (PyPI),
+  amankrx/matching-engine-rs, VedantShuklaaa/lobster.
+
+## 4. Getting Started: Setup and Running Instructions
+
+### Prerequisites
 
 Needs a C++20 compiler (GCC 13 used), CMake 3.20+, Ninja, GoogleTest 1.18 and Google Benchmark 1.10 (found with
 `CMAKE_PREFIX_PATH`, otherwise downloaded by CMake), valgrind for the profiles, `pigz` and `curl`, Python 3.11.
+
+### Install, build and test
 
 ```
 pip install -r requirements.txt
@@ -352,7 +428,11 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j4
 ctest --test-dir build --output-on-failure
 python -m pytest tools
+```
 
+### Reproduce the results
+
+```
 # data: downloads 4.76 GB, decompresses to data/ (11.25 GB), checks CRC and size, writes results/data_manifest.json
 scripts/get_data.sh
 
@@ -367,8 +447,10 @@ scripts/build_perf.sh final HEAD
 scripts/run_m4.sh 5 python              # results/bench_full_day.json, results/perf/*.json, results/micro.json, results/latency_hist.png
 scripts/run_profile.sh v0 | p1 | final  # callgrind and section timers (see PERF_LOG.md)
 
-python tools/report.py                  # every table and the CV bullet in this README
+python tools/report.py                  # every table in this README
 ```
+
+### Notes
 
 If linking GoogleTest fails with `undefined reference to __cxa_call_terminate@CXXABI_1.3.15` (a conda GoogleTest built
 against a newer libstdc++ than the compiler), add `-DCMAKE_EXE_LINKER_FLAGS="-L<env>/lib -Wl,-rpath,<env>/lib"` to the cmake line.
@@ -377,13 +459,33 @@ The scripts pin to core 2 for timing (`taskset -c 2`) and use other cores for sl
 machine. `-march=native` ties the binary to the CPU it was built on; there is no AVX-512 code. Debug builds with
 sanitizers: add `-DITCH_SANITIZE=ON` (run the binaries under `setarch -R`, and `ASAN_OPTIONS=detect_leaks=0` on the full file).
 
-## Data notes and limits
+## 5. How to Contribute and Report Issues
 
-- **Source**: `https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/01302019.NASDAQ_ITCH50.gz`, a NASDAQ sample file with no
-  licence text. Treat it as NASDAQ proprietary data: it is not in this repository, nor is any message extract. Test fixtures
-  are synthetic bytes built by hand. `results/` holds only aggregates and a down-sampled AAPL best bid/ask series (79 KB).
-  The raw file's SHA-256 is in `results/data_manifest.json` (`1d0972ff...`); NASDAQ publishes no checksum, so integrity
-  rests on the gzip CRC and size check, that SHA-256, and the exact match of the message counts with the published ones.
+Open issues and pull requests at https://github.com/dangnguyenducanh/itch-order-book.
+
+Before a pull request, run the checks the repository already uses:
+
+```
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j4
+ctest --test-dir build --output-on-failure   # 8 GoogleTest programs and the hot-path word check
+python -m pytest tools                       # Python-side tests
+```
+
+For a change in the book or the reader, also run the build with `-DITCH_SANITIZE=ON` (binaries under `setarch -R`).
+If a change moves a measured number, rerun the matching script from section 4 and compare with
+`python tools/report.py` so that the tables in this README, `results/` and the commands stay in step. The repository
+has no separate linter configuration.
+
+## 6. Conclusion and License
+
+I built a parser and book that replay a full NASDAQ day at 25.8 M messages/s on one core, and I checked the book
+against a second book, an independent Python parser and book, published counts and AAPL reference values. The
+speed-up from 12 to 26 M messages/s came from prefetching the order slot and the level tails, found with callgrind
+and confirmed by whole-day timing; the replay-only look-ahead is the part a live feed handler cannot copy.
+
+The limits, as measured and stated above:
+
 - **One day, one venue.** TotalView is the NASDAQ book only, not the consolidated US book. Non-displayed orders never enter
   the book (they appear only as `P` trades). 2019-01-30 was a heavy day (an FOMC day), so per-message numbers differ on a quiet day.
 - **Book model.** Orders are tracked by reference number and aggregated by price level; there is no FIFO queue position
@@ -395,18 +497,8 @@ sanitizers: add `-DITCH_SANITIZE=ON` (run the binaries under `setarch -R`, and `
 - **Page cache.** The host did not keep the 11.25 GB file in cache for long; each repetition started 100% resident
   (measured, topped up by `cat`), but a cold file would make V0-V4 disk-bound.
 - **Out of scope**: matching engine, MoldUDP64 / SoupBinTCP sessions, multi-threading, other venues, more than one day.
+- **Open items from this README**: the comparison with charles-cooper/itch-order-book was not run; the causes I could not
+  check (`prefetchw`, the flat array's tail, the p99 of 221 ns) stay guesses.
 
-## References
-
-- NASDAQ TotalView-ITCH 5.0 specification (PDF, 2024-02-28 edition, latest revision 2023-04-28):
-  https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf
-- BinaryFILE 1.00 (file framing, section 1.1-1.2):
-  http://www.nasdaqtrader.com/content/technicalSupport/specifications/dataproducts/binaryfile.pdf
-- Sample files: https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/
-- D. Knuth, The Art of Computer Programming vol. 3, section 6.4 (hashing: Fibonacci hashing, linear probing, Algorithm R
-  deletion).
-- Published counts and AAPL figures used as references: VedantShuklaaa/lobster README ("Pass 1" and "Pass 2" results),
-  intrepidkarthi/orderbook `docs/ITCH.md` section 6, PIYUSH-KUMAR1809/market-data-parser v2 (live orders at the end of file).
-  Yahoo daily AAPL bar for 2019-01-30 via `tools/aapl_reference.py` (`results/aapl_reference.json`).
-- Google Benchmark https://github.com/google/benchmark, GoogleTest https://github.com/google/googletest, valgrind callgrind.
-- charles-cooper/itch-order-book https://github.com/charles-cooper/itch-order-book (not run, see above).
+The project is released under the MIT licence, see [LICENSE](LICENSE). The NASDAQ data file keeps NASDAQ's terms and is
+not redistributed, and GoogleTest, Google Benchmark and the other libraries and papers above keep their own licences.

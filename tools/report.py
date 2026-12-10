@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Prints the README tables and the CV bullet from results/*.json. No number is typed here except the published ones.
+"""Prints the README tables from results/*.json. No number is typed here except the published ones.
 
     python tools/report.py                  all sections
-    python tools/report.py bullet           only the CV bullet (exits 1 if a slot cannot be filled)
+    python tools/report.py counts           one section
 
 Sections: results (headline table), conditions, per-type (V4 latency per message type), counts (M1 vs published),
-validation (M2/M3 checks), micro (Google Benchmark), cooper (M5), bullet.
+validation (M2/M3 checks), micro (Google Benchmark), cooper (M5).
 """
 import json
 import os
@@ -131,28 +131,13 @@ def cooper_section():
     print(json.dumps(d, indent=2))
 
 
-def bullet(bench, counts):
-    t = bench["runs"]["V4_fast/throughput"]["summary"]
-    l = bench["runs"]["V4_fast/latency"]["summary"]
-    allocs = [r["allocations.after_first_add"] for r in bench["runs"]["V4_fast/throughput"]["reps"]]
-    if any(allocs):
-        raise SystemExit("allocations after the first add are not 0, the bullet cannot say 'zero heap allocations'")
-    n = counts["total"] / 1e6
-    x = l["latency_all.p50_ns"]["median"]
-    y = l["latency_all.p99_ns"]["median"]
-    z = t["msgs_per_s_wall"]["median"] / 1e6
-    print(f"Wrote a C++20 NASDAQ TotalView-ITCH 5.0 parser and full-depth order book replaying a full trading day ({n:.1f}M messages): "
-          f"{x:.1f} ns/message median, {y:.1f} ns p99, {z:.1f}M messages/s single-threaded, "
-          f"zero heap allocations on the hot path (GoogleTest, Google Benchmark, callgrind).")
-
-
 def main():
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
-    bench, counts = load("bench_full_day.json"), load("counts_full_day.json")
+    bench = load("bench_full_day.json")
     parts = {
         "results": lambda: results_table(bench), "conditions": lambda: conditions_table(bench),
         "per-type": lambda: per_type_table(bench), "counts": counts_table, "validation": validation_table,
-        "micro": micro_table, "cooper": cooper_section, "bullet": lambda: bullet(bench, counts),
+        "micro": micro_table, "cooper": cooper_section,
     }
     for name, fn in parts.items():
         if which in ("all", name):

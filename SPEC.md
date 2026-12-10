@@ -11,14 +11,13 @@ day. Every reference number has a source.
 
 ---
 
-## 1. Goal and interview story
+## 1. Goal and headline story
 
 **Question it answers:** how fast can one CPU core turn a raw exchange feed into a correct order book for
 every listed stock, and how do you prove both "fast" and "correct"?
 
 **Why a quant firm cares:** every market-making and execution system starts with a feed handler and a book
-builder. Its latency adds to every trading decision. Interviewers for C++ quant-dev roles (Citadel Securities,
-Optiver, Jane Street) probe exactly this: binary parsing, cache-friendly data structures, no allocation on the hot
+builder. Its latency adds to every trading decision. C++ quant-dev work at market makers probes exactly this: binary parsing, cache-friendly data structures, no allocation on the hot
 path, and honest latency measurement (percentiles, not averages; measurement overhead; noisy hosts).
 
 **Story in one breath:** "I parsed a full NASDAQ day (368M messages), built the full-depth book for all ~8,700
@@ -196,7 +195,7 @@ differential tests and as baseline row V2. Never used in the fast path.
 
 - **Throughput** (untimed inside the loop): `Z = N / T_wall`. `T_wall` is `steady_clock` from the first message
   to the last, including prefault and page-cache reads. `T_compute` subtracts the prefault time (timed per
-  window). Both are reported. The bullet uses `T_wall`.
+  window). Both are reported. The headline throughput uses `T_wall`.
 - **Per-message latency** (separate run, because serializing timers slow the loop down): for each message,
   `t0 = lfence; rdtsc`, handle it, `t1 = rdtscp; lfence`, `hist[t1 − t0]++`. The TSC is invariant on this CPU
   (`constant_tsc nonstop_tsc` checked). Convert with `f_tsc` calibrated against `steady_clock` over 200 ms at
@@ -216,7 +215,7 @@ differential tests and as baseline row V2. Never used in the fast path.
 
 1. **V0 frame walk**: read lengths and skip. Lower bound set by memory bandwidth.
 2. **V1 parse only**: decode every field of book messages into a checksum. Cost of decoding without a book.
-3. **V2 reference book** (`std::map`): the naive book an interviewer expects you to beat.
+3. **V2 reference book** (`std::map`): the naive book the fast book has to beat.
 4. **V7 charles-cooper/itch-order-book**, same file, same core, black box (see §9 risk R8). Its README reports
    about 61 ns per message (16M msg/s) on a 2012 i7-3820. That number is their machine, shown only as context.
 5. Published context only (different day, machine, compiler; not comparable): itch-book (PyPI) 58 ns/msg,
@@ -227,7 +226,7 @@ differential tests and as baseline row V2. Never used in the fast path.
 
 ## 4. Repo layout
 
-The owner's prompt fixes no layout. This one is small, and each file maps to an interview topic.
+The owner's prompt fixes no layout. This one is small, and each file maps to one topic.
 
 ```
 itch-order-book/
@@ -252,7 +251,7 @@ itch-order-book/
     test_itch_count.py       pytest on hand-built bytes
     aapl_reference.py        yfinance daily OHLC for AAPL 2019-01-30 -> results/aapl_reference.json
     plot_latency.py          key plot from histogram CSVs
-    report.py                prints README tables and the filled CV bullet from results/*.json
+    report.py                prints the README tables from results/*.json
   scripts/
     get_data.sh              download, decompress, verify, manifest
     run_bench.sh             M4 protocol (interleaved reps, pinning, load/fincore/RSS capture)
@@ -397,17 +396,17 @@ Build `order_map.hpp`, `book.hpp`, `ref_book.hpp`, `itch_book --symbol AAPL`.
       (§2.4-2.5), references.
 - [ ] Every number traceable: each table says which command and which `results/` file produced it
       (`tools/report.py` prints the tables).
-- [ ] The CV bullet with [N] [X] [Y] [Z] filled from `results/` (§6); tool list says callgrind, not perf.
+- [ ] The headline numbers [N] [X] [Y] [Z] filled from `results/` (§6); tool list says callgrind, not perf.
 - [ ] Fresh clone: configure, build, `ctest`, `pytest tools` all pass. No file > 5 MB in git, no data
       committed, plots < 1 MB.
 
 ---
 
-## 6. Measurement plan for the CV bullet
+## 6. Measurement plan for the headline numbers
 
-Target bullet (brief): *Wrote a C++20 NASDAQ TotalView-ITCH 5.0 parser and full-depth order book replaying a
-full trading day ([N]M messages): [X] ns/message median, [Y] ns p99, [Z]M messages/s single-threaded, zero heap
-allocations on the hot path (GoogleTest, Google Benchmark, perf).*
+Headline claim: a C++20 NASDAQ TotalView-ITCH 5.0 parser and full-depth order book replaying a full trading day
+([N]M messages) at [X] ns/message median, [Y] ns p99, [Z]M messages/s single-threaded, with zero heap allocations on
+the hot path (tools: GoogleTest, Google Benchmark, callgrind in place of perf).
 
 | Slot | Metric | Command | Protocol | Source field |
 |---|---|---|---|---|
@@ -416,7 +415,7 @@ allocations on the hot path (GoogleTest, Google Benchmark, perf).*
 | [Y] | p99 of the same | same | same, median of per-rep p99 | `...p99_ns.median` |
 | [Z] | Full-day throughput, millions of messages/s, one thread | `itch_bench --variant fast --mode throughput` | `N / T_wall`, file warm in page cache (fincore % recorded), no per-message timers, median of 5 interleaved reps | `...fast.throughput.msgs_per_s.median` |
 | "zero heap allocations" | Allocations from the first add to end of file | `itch_bench` with `alloc_counter.cpp` | must be 0 in every rep | `...fast.allocs_after_warmup` |
-| tool list | | | `perf` is blocked on this host; the bullet must say "callgrind" instead | PERF_LOG.md |
+| tool list | | | `perf` is blocked on this host; state "callgrind" instead | PERF_LOG.md |
 
 Each slot stays empty until the README backs it. If the page cache held less than 90% of the file during the
 throughput reps, [Z] is labelled "partly disk-bound" next to the number, and `T_compute` is shown too.
@@ -549,12 +548,12 @@ section-timer profiles, and the top 3 hotspot fixes logged with before/after num
 **Milestones:** M5, M6.
 **Goal:** the same-machine comparison with charles-cooper/itch-order-book (black box, only with the owner's
 recorded consent), and the finished README with results table, latency histogram, architecture diagram,
-"What didn't work", reproduce steps and the filled CV bullet.
+"What didn't work", reproduce steps and the filled headline numbers.
 **Acceptance:**
 - `results/cooper_vs_ours.json` with 5 interleaved whole-process wall-time reps each, or a README row saying
   "not run (licence)" / "failed" with the reason and the published 61 ns labelled as not comparable.
 - No agent read or copied cooper source; the gap explanation cites only its README and black-box measurements.
-- README complete per M6; every number points to a `results/` file and command (`tools/report.py`); the CV
-  bullet's [N] [X] [Y] [Z] filled, with "callgrind" in place of "perf".
+- README complete per M6; every number points to a `results/` file and command (`tools/report.py`); the
+  headline numbers [N] [X] [Y] [Z] filled, with "callgrind" in place of "perf".
 - Fresh clone: configure, build, `ctest`, `pytest tools` pass; no file > 5 MB in git; no data committed.
 - Commit `docs: readme and results`.

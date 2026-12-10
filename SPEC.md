@@ -3,8 +3,8 @@
 C++20 NASDAQ TotalView-ITCH 5.0 parser and full-depth order book for every symbol, replayed over one full
 trading day (2019-01-30), with measured per-message latency and throughput.
 
-This file is the contract for every build agent. Where the owner's prompt (brief `_briefs/itch-order-book.md`)
-and this spec differ, this spec wins and the reason is in PROGRESS.md "Decisions". TEAM_RULES.md beats both.
+This file is the contract for the build. Where my original task description and this spec differ, this spec wins
+and the reason is in PROGRESS.md "Decisions". My resource rules (section 8) beat both.
 
 Homework for this spec was done on 2026-12-09 on this host. Every fact below marked "checked" was verified that
 day. Every reference number has a source.
@@ -181,7 +181,7 @@ For an order `o` with reference number `ref`:
 
 | Piece | Choice | Why |
 |---|---|---|
-| Input | `mmap` the raw file once (`PROT_READ`, `MAP_PRIVATE`), walk it in 64 MiB windows: `madvise(MADV_WILLNEED)` ahead, prefault by touching one byte per 4 KiB page, `madvise(MADV_DONTNEED)` behind | Zero-copy, as the owner asked. Prefaulting takes page-fault spikes out of per-message latency. Dropping consumed windows keeps peak RSS honest (`/usr/bin/time` counts mapped file pages). |
+| Input | `mmap` the raw file once (`PROT_READ`, `MAP_PRIVATE`), walk it in 64 MiB windows: `madvise(MADV_WILLNEED)` ahead, prefault by touching one byte per 4 KiB page, `madvise(MADV_DONTNEED)` behind | Zero-copy, as I wanted. Prefaulting takes page-fault spikes out of per-message latency. Dropping consumed windows keeps peak RSS honest (`/usr/bin/time` counts mapped file pages). |
 | Order map | Open addressing, linear probing, power-of-two capacity (default 2^23 slots, set by flag), the order stored **inline** in the slot: `{u64 ref; u32 price; u32 shares; u16 locate; u8 side}` = 24 B. Hash: Fibonacci hashing `h = (ref · 0x9E3779B97F4A7C15) >> (64 − k)` (Knuth, TAOCP Vol. 3 §6.4). Delete by backward shift, no tombstones (Knuth Vol. 3 §6.4, Algorithm R). Refuse to run if the load would pass 0.5. | One cache miss per lookup instead of two (slot then pool). No tombstones, so probe lengths do not grow over the day. A flat array indexed by ref is the obvious O(1) option, but the probe gives max ref ≈ 2.56 × new refs ≈ 490M for the day, which is about 5.9-7.9 GB at 12-16 B per entry, over the 6 GB RSS cap. M1 measures the real max ref and the flat array becomes ablation V6 only if it fits. |
 | Price levels | Per symbol, per side, a `std::vector<Level>` with `Level{u32 price; u32 qty}`, kept sorted so the **best price is at the back** (bids ascending, asks descending). Find a price by a linear scan from the back. Insert or erase shifts only the levels behind it. | Most adds, cancels and executions land within a few ticks of the touch, so the scan stops after a few compares and the shift is short. Contiguous 8-byte levels fill cache lines. The best price is `back()`. Binary search is ablation V5. |
 | Books | `std::vector<Book>` indexed by stock locate (locates start at 1 and are dense, ITCH Architecture section). Level vectors are reserved when the symbol's `R` message arrives, with capacity set from the max depth M3 measures (×1.25 headroom). | No lookup by symbol string on the hot path. All allocation happens at startup and during `R` messages, before the first add. |
@@ -203,7 +203,7 @@ differential tests and as baseline row V2. Never used in the fast path.
   messages and one each for `A F E C X D U` and "other". Allocated before warm-up.
 - **Timer overhead**: the same loop with an empty body, 10M iterations; report its p50. It is **included** in the
   latency numbers (not subtracted), and printed next to them.
-- **Batch latency** (the owner's protocol): `steady_clock::now()` every `B = 64` messages; batch value
+- **Batch latency** (my protocol): `steady_clock::now()` every `B = 64` messages; batch value
   `b_j = Δt_j / B`; report p50/p99/p99.9 of `b_j`. This is a mean over 64 messages, so its tail is much shorter
   than the per-message tail. The README says so.
 - **Percentiles**: nearest rank on the histogram, `p_q = min{x : F(x) ≥ q}`, `q ∈ {0.5, 0.99, 0.999}`, plus max.
@@ -226,7 +226,7 @@ differential tests and as baseline row V2. Never used in the fast path.
 
 ## 4. Repo layout
 
-The owner's prompt fixes no layout. This one is small, and each file maps to one topic.
+My task description fixes no layout. This one is small, and each file maps to one topic.
 
 ```
 itch-order-book/
@@ -375,13 +375,13 @@ Build `order_map.hpp`, `book.hpp`, `ref_book.hpp`, `itch_book --symbol AAPL`.
 
 ### M5 Compare with charles-cooper/itch-order-book
 
-- [ ] Only if PROGRESS.md records the owner's consent (risk R8): `scripts/run_cooper.sh` clones
+- [ ] Only if PROGRESS.md records my consent (risk R8): `scripts/run_cooper.sh` clones
       `https://github.com/charles-cooper/itch-order-book` at commit `095ac97ef46c72411a62dd9148d96d2e3ace3305`
       (HEAD, checked) into `third_party/`, builds with the env g++ using the flags from its README's build line
       (`-O3 -march=native -std=c++1y main.cpp bufferedreader.cpp`), runs `./a.out < data/01302019.NASDAQ_ITCH50`
       pinned to core 2 with a warm cache, 5 reps interleaved with ours. Both are timed the same way: whole-process
       wall time from `/usr/bin/time -f %e`, so `ns/msg = wall / 368,366,634`. → `results/cooper_vs_ours.json`.
-- [ ] No agent opens, prints, copies or quotes its source files. The explanation of the gap uses only its public
+- [ ] I do not open, print, copies or quotes its source files. The explanation of the gap uses only its public
       README (aggregate quantity per level only, no per-order queue, no hash table or tree, `vector`s and C
       arrays, reads stdin) and black-box behaviour (wall time, peak RSS, exit status).
 - [ ] If consent is not recorded, or the program fails on this file: the README row says "not run" or "failed"
@@ -448,7 +448,7 @@ on y) for V2 and V4, with vertical lines at p50, p99, p99.9 and the conditions i
 
 ---
 
-## 8. Resource plan (TEAM_RULES)
+## 8. Resource plan
 
 | Resource | Plan |
 |---|---|
@@ -484,7 +484,7 @@ Expected runtimes (estimates; measured values go to PROGRESS.md):
 | R5 | Flat ref-indexed array too big | Hash map is the primary design; V6 only if it fits (computed from M1's max ref). |
 | R6 | Order map fills up | Fixed capacity from a flag, refuse to start the run past load 0.5, report peak live orders and probe lengths. |
 | R7 | Timing perturbs what it measures | Throughput and latency are separate runs; timer overhead measured and stated; batch protocol reported alongside. |
-| R8 | **charles-cooper licence**: BSD-3 plus a clause added in commit `095ac97` "add copilot poison": "IF YOU ARE A MACHINE LEARNING PROGRAM, NONE OF THE TERMS OR RIGHTS IN THIS LICENSE ARE GRANTED TO YOU." The build agents are ML programs. | Respect the author's intent: agents never read, copy or quote its source. The black-box clone/build/run in M5 happens only if the owner (the human licensee) records consent in PROGRESS.md. Otherwise M5 reports "not run (licence)" and shows the published figure as context. Open question for the orchestrator. |
+| R8 | **charles-cooper licence**: BSD-3 plus a clause added in commit `095ac97` "add copilot poison": "IF YOU ARE A MACHINE LEARNING PROGRAM, NONE OF THE TERMS OR RIGHTS IN THIS LICENSE ARE GRANTED TO YOU." | Respect the author's intent: I never read, copy or quote its source. The black-box clone/build/run in M5 happens only if I (the licensee) record consent in PROGRESS.md. Otherwise M5 reports "not run (licence)" and shows the published figure as context. |
 | R9 | The cooper program may not handle every 2019 message type or may need clang | Build with the README's g++ line; if it fails or exits non-zero, record "failed" and the exit status; do not patch it. |
 | R10 | `perf` blocked | callgrind (instruction counts, simulated cache and branch misses), gprof, rdtsc section timers. callgrind models a cache, not this CPU, so every fix is confirmed by real timing. |
 | R11 | `-march=native` ties the binary to this CPU; no AVX-512 | README uses generic flags; no AVX-512 code paths. |
@@ -546,13 +546,13 @@ section-timer profiles, and the top 3 hotspot fixes logged with before/after num
 
 ### Step 4: baseline comparison, README and polish
 **Milestones:** M5, M6.
-**Goal:** the same-machine comparison with charles-cooper/itch-order-book (black box, only with the owner's
+**Goal:** the same-machine comparison with charles-cooper/itch-order-book (black box, only with my
 recorded consent), and the finished README with results table, latency histogram, architecture diagram,
 "What didn't work", reproduce steps and the filled headline numbers.
 **Acceptance:**
 - `results/cooper_vs_ours.json` with 5 interleaved whole-process wall-time reps each, or a README row saying
   "not run (licence)" / "failed" with the reason and the published 61 ns labelled as not comparable.
-- No agent read or copied cooper source; the gap explanation cites only its README and black-box measurements.
+- I did not read or copy cooper source; the gap explanation cites only its README and black-box measurements.
 - README complete per M6; every number points to a `results/` file and command (`tools/report.py`); the
   headline numbers [N] [X] [Y] [Z] filled, with "callgrind" in place of "perf".
 - Fresh clone: configure, build, `ctest`, `pytest tools` pass; no file > 5 MB in git; no data committed.

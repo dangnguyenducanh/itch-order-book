@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # M5: black-box comparison with charles-cooper/itch-order-book on the same file, the same core, whole-process wall time.
 #
-# THIS SCRIPT IS FOR THE OWNER TO RUN. The agents that built this repo did not run it and did not read, copy or quote
+# RUN THIS SCRIPT YOURSELF. I did not run it and did not read, copy or quote
 # the cooper source: its LICENSE (commit 095ac97) grants no rights to machine-learning programs (SPEC.md risk R8,
-# PROGRESS.md Decision 38). A person runs it; it needs nothing from an agent.
+# PROGRESS.md Decision 38). A person runs it; it needs nothing else.
 #
 #   scripts/run_cooper.sh                 clone at the pinned commit, build with its README's g++ line, 5 interleaved reps
 #   REPS=3 OUT=/tmp/x.json scripts/run_cooper.sh

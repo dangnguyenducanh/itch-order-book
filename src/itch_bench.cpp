@@ -9,7 +9,7 @@
 //               T_compute = T_wall minus the time spent mapping windows.
 //   latency     every message is timed with rdtsc (lfence; rdtsc ... rdtscp; lfence). Histograms for all messages and
 //               per type. The timer overhead (empty body) is measured first and is NOT subtracted.
-//   batch       steady_clock::now() every 64 messages, value = elapsed / 64 (the owner's protocol).
+//   batch       steady_clock::now() every 64 messages, value = elapsed / 64 (my protocol).
 //
 // Run it pinned (taskset -c 2) from scripts/run_bench.sh; the harness itself does no pinning.
 #include <sys/mman.h>

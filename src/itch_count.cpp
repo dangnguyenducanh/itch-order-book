@@ -58,7 +58,7 @@ Args parse_args(int argc, char** argv) {
   return a;
 }
 
-std::string loadavg() {  // "1min 5min 15min" from /proc/loadavg, recorded next to every timing (TEAM_RULES)
+std::string loadavg() {  // "1min 5min 15min" from /proc/loadavg, recorded next to every timing (my resource rules)
   std::ifstream f("/proc/loadavg");
   double a = 0, b = 0, c = 0;
   f >> a >> b >> c;

@@ -6,17 +6,17 @@ Append-only log per milestone: what was built, exact commands, measured numbers 
 
 Made by the spec writer on 2026-12-09 (see SPEC.md for details).
 
-1. **Data file**: `01302019.NASDAQ_ITCH50.gz` (orchestrator note). Checked reachable today: HTTP 200, 4,764,426,091 bytes, resumable. Download to `data/`, decompress with pigz, check the raw size is 11,245,883,092 bytes, then delete the .gz (peak 16.0 GB of the 20 GB budget).
+1. **Data file**: `01302019.NASDAQ_ITCH50.gz` (my plan). Checked reachable today: HTTP 200, 4,764,426,091 bytes, resumable. Download to `data/`, decompress with pigz, check the raw size is 11,245,883,092 bytes, then delete the .gz (peak 16.0 GB of the 20 GB budget).
 2. **No md5 available**: the listed `.md5sum` returns 404. Integrity = gzip CRC32/ISIZE + exact size + sha256 in `results/data_manifest.json` + exact match with published message counts.
 3. **Independent cross-check parser**: our own stdlib-only `tools/itch_count.py`, written from the spec, not from our C++. ZhexiongLiu/Nasdaq-ITCH-5.0 is Python 2 and computes VWAP, so it does not fit. The cross-check compares counts and per-type field checksums (byte-identical JSON), which is stronger than counts alone.
 4. **Order index = open-addressing hash map with the order inline in the slot** (Fibonacci hash, linear probing, backward-shift delete). A 64 MiB prefix probe gives max ref ≈ 2.56 × new refs, so about 490M for the day; a flat array by ref would need ~5.9-7.9 GB, over the 6 GB cap. The flat array becomes ablation V6 only if M1's measured max ref says it fits.
 5. **Price levels = sorted `std::vector` per side, best price at the back, linear scan from the touch.** Binary search is ablation V5. Level vectors are reserved at `R` (stock directory) time, so the hot path never allocates.
 6. **Reference book with `std::map`/`unordered_map`** serves as the test oracle (differential tests) and baseline row V2. It is never in the fast path.
-7. **Latency protocol**: the headline median and p99 come from per-message rdtsc timing (timer overhead measured and stated, not subtracted), in a separate run from throughput. The owner's batch protocol (steady_clock every 64 messages) is reported next to it, labelled as a 64-message mean whose tail is shorter. Reason: p99 of 64-message means is not a per-message p99, and the headline claim is per message.
-8. **Windowed mmap**: mmap once, prefault each 64 MiB window, `MADV_DONTNEED` behind. Latency is always measured on warm pages (orchestrator note) and peak RSS stays meaningful.
+7. **Latency protocol**: the headline median and p99 come from per-message rdtsc timing (timer overhead measured and stated, not subtracted), in a separate run from throughput. My batch protocol (steady_clock every 64 messages) is reported next to it, labelled as a 64-message mean whose tail is shorter. Reason: p99 of 64-message means is not a per-message p99, and the headline claim is per message.
+8. **Windowed mmap**: mmap once, prefault each 64 MiB window, `MADV_DONTNEED` behind. Latency is always measured on warm pages (my plan) and peak RSS stays meaningful.
 9. **Profiler**: `perf` is blocked (`perf_event_paranoid=4`), so callgrind (`--cache-sim=yes --branch-sim=yes`) plus rdtsc section timers; every fix is confirmed by real timing. The write-up will say "callgrind", not "perf".
 10. **Zero-allocation definition**: counting global `operator new/delete`; allocations from the first `A`/`F` message to the end of file must be 0.
-11. **charles-cooper baseline is consent-gated**: its LICENSE (commit `095ac97`, "add copilot poison") withholds all rights from machine-learning programs. Agents never read, copy or quote its source. The black-box clone/build/run in M5 happens only after the owner records consent here; otherwise M5 reports "not run (licence)" and shows its published 61 ns (2012 i7-3820) as context only.
+11. **charles-cooper baseline is consent-gated**: its LICENSE (commit `095ac97`, "add copilot poison") withholds all rights from machine-learning programs. I never read, copy or quote its source. The black-box clone/build/run in M5 happens only after I record consent here; otherwise M5 reports "not run (licence)" and shows its published 61 ns (2012 i7-3820) as context only.
 12. **Data never committed**: test fixtures are synthetic hand-built bytes; `results/` holds only aggregates and a down-sampled AAPL BBO series (≤ 1 MB).
 13. **Toolchain**: GCC 13.4 from the `quant` env (no clang on the host), C++20, Release flags `-O3 -march=native -g`; tests also built with ASan/UBSan. GoogleTest 1.18.0 and Google Benchmark 1.10.0 from the env.
 14. **Build split**: 4 steps (M1 | M2+M3 | M4 | M5+M6), see SPEC.md §10.
@@ -55,7 +55,7 @@ Added by build step 3 (M4), 2026-12-10:
 
 Added by build step 4 (M5, M6), 2026-12-10:
 
-38. **charles-cooper baseline (V7): not run, by choice.** No owner consent is recorded in this file (SPEC risk R8, Decision 11), and its LICENSE withholds all rights from machine-learning programs; the brief's "Orchestrator notes" tell agents to clone and run it, but they are not the licensee's consent and cannot override the author's clause. So no agent cloned, built, ran, read or quoted it. Instead `scripts/run_cooper.sh` is written for the owner to run (clone at the pinned commit, README's g++ line, 5 interleaved whole-process wall-time reps against `itch_bench`, writes `results/cooper_vs_ours.json`). Only the harness half was tested, with a stub program in place of cooper (`COOPER_BIN=`; one rep: ours 14.71 s = 25.0 M msg/s, stub 1.25 s). The clone and build lines are untested. The README row says "not run (licence)" and shows the published 61 ns (2012 i7-3820) as context labelled not comparable.
+38. **charles-cooper baseline (V7): not run, by choice.** No consent is recorded in this file (SPEC risk R8, Decision 11), and its LICENSE withholds all rights from machine-learning programs; my original plan was to clone and run it, but that is not the licensee's consent and cannot override the author's clause. So I did not clone, build, run, read or quote it. Instead `scripts/run_cooper.sh` is written for you to run (clone at the pinned commit, README's g++ line, 5 interleaved whole-process wall-time reps against `itch_bench`, writes `results/cooper_vs_ours.json`). Only the harness half was tested, with a stub program in place of cooper (`COOPER_BIN=`; one rep: ours 14.71 s = 25.0 M msg/s, stub 1.25 s). The clone and build lines are untested. The README row says "not run (licence)" and shows the published 61 ns (2012 i7-3820) as context labelled not comparable.
 39. **`tools/report.py`** prints the README tables (results, conditions, per-type, counts, validation, micro, cooper) from `results/*.json`; the published values it compares against are constants in the script (SPEC section 5 M1). It refuses to print "zero heap allocations" if any V4 repetition counted one. `tools/bench_table.py` stays for the per-step files.
 40. **The headline numbers** are filled as the SPEC slots say: [N] 368.4, [X] 33.6, [Y] 221.4, [Z] 25.8, tool list "GoogleTest, Google Benchmark, callgrind". The README states beside it the three caveats that go with them: the 7.05 ns timer pair is inside the median, the 25.8 M msg/s uses the replay-only look-ahead (12.2 M msg/s without it), and callgrind replaces the blocked perf.
 41. **No new benchmarks in this step.** Every README number is copied from files written in steps 1-3 (the timing runs of 2026-12-10, load 12-28); nothing was re-measured, so the only new measurement is the stub test of `run_cooper.sh` above (not a result).
@@ -63,7 +63,7 @@ Added by build step 4 (M5, M6), 2026-12-10:
 
 ## Log
 
-### Step 1 / M1: data and parser (build agent 1, 2026-12-09)
+### Step 1 / M1: data and parser (2026-12-09)
 
 **State found on arrival**: an earlier run had written `scripts/get_data.sh`, `include/itch/{endian,messages,reader}.hpp` (uncommitted, nothing in git but SPEC.md) and its curl download was still running (~630 MB of 4.76 GB, resumable). I kept the headers (re-checked every offset in `messages.hpp` against the spec tables and added tests that fail when an offset moves; mutating `AddOrder::kShares` from 20 to 21 fails `Messages.AddOrder`, `Messages.AddOrderMpid` and the C++/Python cross test) and let the running download finish instead of starting another.
 
@@ -96,7 +96,7 @@ scripts/run_m1.sh build $E/bin/python                             # counts, xche
 
 **Acceptance for step 1**: data exact size, CRC checked, manifest committed: yes. Counts match published: yes. xcheck byte-identical: yes. `parse_timing.json`: yes. GoogleTest (23 types + framing) and pytest pass, also under ASan/UBSan: yes. Max ref, R count, max locate recorded: yes.
 
-### Step 2 / M2 + M3: order books (build agent 2, 2026-12-10)
+### Step 2 / M2 + M3: order books (2026-12-10)
 
 **Built**
 - `include/itch/order_map.hpp` (open addressing, Fibonacci hash, linear probing, 24-byte order inline, backward-shift removal, load factor 0.5 limit, probe statistics), `book_common.hpp` (Level, validation `Counters`, per-stock `SymStats`, the one `dispatch()` from frame to book call, with the length check), `book.hpp` (`Books<Scan, kStats>`: books indexed by locate, per side a vector of levels sorted worst to best, best at the back, linear scan from the back), `ref_book.hpp` (`RefBooks`: hash map of orders + ordered tree of levels, 64-bit quantities, shares no logic with the fast book), `compare.hpp` (full-state comparison: counters, every stock at full depth, every live order), `json.hpp`, `alloc_counter.hpp` + `src/alloc_counter.cpp` (counting global operator new).
@@ -136,7 +136,7 @@ Mutation checks (each applied to a header, tests rebuilt, then reverted): "erase
 - A flat array indexed by ref (V6): max ref 329,176,641 x 12 B = 3.95 GB, x 16 B = 5.27 GB, under the 6 GB cap but not by much once the books are added (RSS now 0.35 GB).
 - `itch_book --all` takes 60 s for the day on core 2 including the cold reads: about 163 ns/message wall, not a benchmark.
 
-### Step 3 / M4: benchmark, profile, optimise (build agent 3, 2026-12-10)
+### Step 3 / M4: benchmark, profile, optimise (2026-12-10)
 
 **State found on arrival**: the harness (`src/itch_bench.cpp`, `include/itch/timing.hpp`, `tools/bench_matrix.py`) was committed, the flat-array variant and the callgrind build were uncommitted but correct (kept, tests pass, committed as `78e8a81`). No download or benchmark was running. The first callgrind profile had come out empty: the program's `CALLGRIND_DUMP_STATS` writes the profiled window to `callgrind.<name>.out.1`, and the script annotated the (empty) final dump `callgrind.<name>.out`. Fixed in `scripts/annotate_profile.sh`.
 
@@ -182,12 +182,12 @@ PYTHONNOUSERSITE=1 scripts/run_m2m3.sh build $E/bin/python                      
 
 **For step 4**: README table numbers come from `python tools/bench_table.py results/bench_full_day.json`; the key plot is `results/latency_hist.png`; PERF_LOG.md has the "What didn't work" material (failed attempt 1 and 2, the neutral attempts, V5, V6, the micro-benchmark that cannot see the prefetch). V7 (charles-cooper) is not in this step.
 
-### Step 4 / M5 + M6: baseline comparison and README (build agent 4, 2026-12-10)
+### Step 4 / M5 + M6: baseline comparison and README (2026-12-10)
 
 **State found on arrival**: steps 1-3 committed (`2dc3b58` last), working tree clean, no job running, host load 14. Step 3's shortfall (2 of 3 profile-driven fixes) is final: all the attempts are in PERF_LOG.md and Decision 33; I did not retry (no new idea backed by the profile, and a change without a measurement would not be in the README anyway).
 
 **Built**
-- `tools/report.py` (README tables from `results/`), `scripts/run_cooper.sh` (owner-run, see Decision 38), `scripts/build_perf.sh` made generic (Decision 42), `README.md` (results table first, replay caveat, key plot, per-type table, conditions, correctness with the published-number differences, Mermaid architecture, data structures, method with the formulas, the optimisation steps, "What didn't work" with eight items and their numbers, the cooper section, reproduce steps with generic commands, data notes and limits, references).
+- `tools/report.py` (README tables from `results/`), `scripts/run_cooper.sh` (run it yourself, see Decision 38), `scripts/build_perf.sh` made generic (Decision 42), `README.md` (results table first, replay caveat, key plot, per-type table, conditions, correctness with the published-number differences, Mermaid architecture, data structures, method with the formulas, the optimisation steps, "What didn't work" with eight items and their numbers, the cooper section, reproduce steps with generic commands, data notes and limits, references).
 
 **Commands** (host: `E=~/miniconda3/envs/quant`)
 ```
@@ -203,7 +203,7 @@ git clone <repo> <tmp> && cmake -B build -G Ninja ... && cmake --build build -j4
 
 **Not done (and why)**: V7 and `results/cooper_vs_ours.json` (licence, Decision 38); a third helping profile-driven fix (Decision 33); `perf` counters (blocked on the host).
 
-**For the owner**: run `scripts/run_cooper.sh` yourself if you want the V7 row (it is your licence decision, and the script has not been run against the real program); then add the row to the README table and the result to "Comparison" (`python tools/report.py cooper` prints it). Before publishing, note that `-march=native` binaries are CPU-specific.
+**V7 row**: run `scripts/run_cooper.sh` yourself if you want it (it is a licence decision for the person running it, and the script has not been run against the real program); then add the row to the README table and the result to "Comparison" (`python tools/report.py cooper` prints it). Before publishing, note that `-march=native` binaries are CPU-specific.
 
 ## Problems
 

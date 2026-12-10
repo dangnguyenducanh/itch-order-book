@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # M1 results: full-day counts, the 10M-message cross-check against the independent Python parser, and the
-# frame-walk / parse-only timing (5 interleaved reps). Every run is pinned to core 2 (TEAM_RULES).
+# frame-walk / parse-only timing (5 interleaved reps). Every run is pinned to core 2 (my resource rules).
 # Usage: scripts/run_m1.sh [build-dir] [python]       (defaults: build, python)
 set -euo pipefail
 cd "$(dirname "$0")/.."

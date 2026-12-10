@@ -27,12 +27,12 @@ Ir                   D1mr                DLmr                Bcm                
 360,000,312 ( 6.70%)         18 ( 0.00%)         18 ( 0.00%)         38 ( 0.00%)          2 ( 0.00%)  include/itch/reader.hpp:int (anonymous namespace)::run<(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >, main::{lambd
 321,787,501 ( 5.99%)      6,982 ( 0.01%)          4 ( 0.00%)         11 ( 0.00%) 10,474,581 (100.0%)  include/itch/book_common.hpp:(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >::operator()(char const*, unsigned short
 300,041,984 ( 5.58%)  2,192,571 ( 3.21%)  2,107,116 ( 8.45%)  2,865,335 ( 5.05%)          .           include/itch/order_map.hpp:OrderMap::erase(itch::Order*) [build-perf/itch_bench_callgrind_p1]
-147,002,124 ( 2.74%)  4,180,847 ( 6.11%)     22,201 ( 0.09%)          .                   .           /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/stl_vector.h:(anonymous namespace)::BookRun<itch::Books<it
+147,002,124 ( 2.74%)  4,180,847 ( 6.11%)     22,201 ( 0.09%)          .                   .           $CONDA_PREFIX/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/stl_vector.h:(anonymous namespace)::BookRun<itch::Books<it
 140,000,005 ( 2.61%)          3 ( 0.00%)          3 ( 0.00%)          8 ( 0.00%)          .           src/itch_bench.cpp:int (anonymous namespace)::run<(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >, main::{lambda(itc
 125,171,356 ( 2.33%)  9,449,281 (13.82%)  9,448,502 (37.87%)          .                   .           include/itch/endian.hpp:(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >::operator()(char const*, unsigned short)
  86,287,924 ( 1.61%)     65,892 ( 0.10%)          2 ( 0.00%)  2,981,573 ( 5.25%)          .           ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
- 76,037,155 ( 1.42%)          0                   0                   4 ( 0.00%)          .           /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc:std::vector<itch::Level, std::allocator<itch::L
- 68,031,409 ( 1.27%)  2,634,849 ( 3.85%)     14,135 ( 0.06%)          .                   .           /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/stl_vector.h:itch::Books<itch::LinearScan, true, OrderMap 
+ 76,037,155 ( 1.42%)          0                   0                   4 ( 0.00%)          .           $CONDA_PREFIX/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc:std::vector<itch::Level, std::allocator<itch::L
+ 68,031,409 ( 1.27%)  2,634,849 ( 3.85%)     14,135 ( 0.06%)          .                   .           $CONDA_PREFIX/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/stl_vector.h:itch::Books<itch::LinearScan, true, OrderMap 
  60,000,000 ( 1.12%)         74 ( 0.00%)          .                   .                   .           include/itch/endian.hpp:int (anonymous namespace)::run<(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >, main::{lambd
  34,501,539 ( 0.64%)  1,056,895 ( 1.55%)    157,675 ( 0.63%)    381,839 ( 0.67%)          .           include/itch/order_map.hpp:OrderMap::find(unsigned long) [build-perf/itch_bench_callgrind_p1]
  34,106,225 ( 0.63%)    660,641 ( 0.97%)     40,945 ( 0.16%)    655,263 ( 1.15%)          .           include/itch/book.hpp:itch::Books<itch::LinearScan, true, OrderMap >::reduce(unsigned short, unsigned long, unsigned int)
@@ -56,15 +56,15 @@ Ir                   D1mr                DLmr                Bcm                
  80,000,002 ( 1.49%) 2 ( 0.00%) 2 ( 0.00%) 8 ( 0.00%)      const auto t0 = clk::now();
 4,812,739,630 (89.58%) 68,389,833 (100.0%) 24,950,219 (100.0%) 56,755,306 (100.0%)  => src/itch_bench.cpp:(anonymous namespace)::BookRun<Books >::operator()(char const*, unsigned short) (20
 
--- Auto-annotated source: /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/stl_vector.h
-136,783,820 ( 2.55%)    34,206 ( 0.05%)      2 ( 0.00%) 2,085,010 ( 3.67%)  => /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc:std::vector<itch::Level, std::allocator<itch::Leve
- 90,029,590 ( 1.68%)   139,946 ( 0.20%)      1 ( 0.00%) 1,960,381 ( 3.45%)  => /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc:std::vector<itch::Level, std::allocator<itch::Leve
+-- Auto-annotated source: $CONDA_PREFIX/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/stl_vector.h
+136,783,820 ( 2.55%)    34,206 ( 0.05%)      2 ( 0.00%) 2,085,010 ( 3.67%)  => $CONDA_PREFIX/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc:std::vector<itch::Level, std::allocator<itch::Leve
+ 90,029,590 ( 1.68%)   139,946 ( 0.20%)      1 ( 0.00%) 1,960,381 ( 3.45%)  => $CONDA_PREFIX/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc:std::vector<itch::Level, std::allocator<itch::Leve
 
 -- Auto-annotated source: include/itch/book_common.hpp
 159,999,973 ( 2.98%) 6,937 ( 0.01%) 2 ( 0.00%) 7 ( 0.00%)    switch (t) {
  65,122,864 ( 1.21%) 1,471,760 ( 2.15%) 239,299 ( 0.96%) 925,752 ( 1.63%)  => include/itch/order_map.hpp:Books::reduce(unsigned short, unsigned long, unsigned int) (595,840x)
 
--- Auto-annotated source: /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc
+-- Auto-annotated source: $CONDA_PREFIX/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc
 
 -- Auto-annotated source: include/itch/book.hpp
 570,673,412 (10.62%) 14,379,744 (21.03%) 378,816 ( 1.52%) 21,031,182 (37.06%)      while (i > 0 && (kBid ? v[i - 1].price > price : v[i - 1].price < price)) --i;

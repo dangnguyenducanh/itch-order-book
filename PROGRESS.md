@@ -42,6 +42,17 @@ Added by build step 2 (M2, M3), 2026-12-10:
 28. **Differential on the full day** compares at every 1M messages (369 checkpoints incl. the end) instead of only the first 50M; 368 s. Each checkpoint compares the counters, every stock at full depth and every live order.
 29. **Cores**: the Python AAPL book (6 min) ran on core 9 in parallel with the C++ runs on core 2. Nothing in this step is a benchmark; wall times in the result files are informational (file partly cold in the page cache, load 35-50).
 
+Added by build step 3 (M4), 2026-12-10:
+
+30. **The headline book prefetches ahead (replay only).** `include/itch/lookahead.hpp` hops over the frames after the one being handled (depth 8) and prefetches the order slot (and the level tails of the stock). It needs the next messages in memory, which a replay has and a live feed handler (one packet at a time) only partly has. The README must say so next to the numbers. It changes no book state: `test_lookahead` (a book fed through it equals one fed without, probe statistics included), the differential test run and the whole-day validation both run behind it.
+31. **Names of the benchmark variants.** `fast` = the final configuration (LinearScan levels, bookkeeping on, look-ahead depth 8 with order-slot and level-tail prefetch); `block`, `binsearch`, `flat`, `nostats` are one-choice ablations of it; `--lookahead 0` and `--no-level-prefetch` switch the fixes off one at a time. V3 (first version) is `build-perf/itch_bench_v0`, built from the tree right after the harness commit; its book code is the code of tag `perf-v0` (only a template parameter and the flat map were added after the tag, with the same defaults).
+32. **What the latency number times.** `rdtsc` around `BookRun::operator()`: the look-ahead step, the type/length check and the book call. It does not time the 2-byte length read and the window handling of `walk()` (V0, the frame walk alone, is 8.7 ns per message by throughput). The rdtsc+lfence pair costs 7.05 ns here and is inside every latency number (not subtracted). The throughput number times everything from the first to the last message, prefault included.
+33. **Third fix: not found.** The acceptance asks for three profile-driven fixes. Two helped (order-slot prefetch, level-tail prefetch). The third hotspot the profile showed (the level scan loop) was a failed attempt (slower), and four more attempts were neutral or worse (write-intent prefetch, huge pages, bookkeeping off at -5% but not adopted, a dozen small ones in PERF_LOG.md). I stopped there rather than ship an unmeasured change.
+34. **Core use in this step.** Timing runs on core 2 only, one job at a time. callgrind runs on core 9 (not a timing core); correctness re-runs (ASan tests, scan probe, M2/M3 re-validation) on cores 9-10 and, for the M2/M3 re-validation, after the benchmarks were finished. Development comparisons (first 120M messages, 2-4 reps) also ran on core 2, never at the same time as a committed benchmark.
+35. **Peak RSS of the flat array (V6)**: 3,906 MB (3.9 GB of touched entries), under the 6 GB cap but not meant as the default: it fits because this day's largest ref is 329,176,641.
+36. **`callgrind` windows**: messages 200M-220M (deep midday book), instrumentation started with a client request at message 200M (`itch_bench_callgrind --profile-from`), output of the window is the `.out.1` file.
+37. **Hot-path word check**: `= delete;` (a deleted copy constructor on the mmap-backed order map) is the C++ keyword, not a heap delete; the grep test now filters exactly that string.
+
 ## Log
 
 ### Step 1 / M1: data and parser (build agent 1, 2026-12-09)
@@ -117,6 +128,52 @@ Mutation checks (each applied to a header, tests rebuilt, then reverted): "erase
 - A flat array indexed by ref (V6): max ref 329,176,641 x 12 B = 3.95 GB, x 16 B = 5.27 GB, under the 6 GB cap but not by much once the books are added (RSS now 0.35 GB).
 - `itch_book --all` takes 60 s for the day on core 2 including the cold reads: about 163 ns/message wall, not a benchmark.
 
+### Step 3 / M4: benchmark, profile, optimise (build agent 3, 2026-12-10)
+
+**State found on arrival**: the harness (`src/itch_bench.cpp`, `include/itch/timing.hpp`, `tools/bench_matrix.py`) was committed, the flat-array variant and the callgrind build were uncommitted but correct (kept, tests pass, committed as `78e8a81`). No download or benchmark was running. The first callgrind profile had come out empty: the program's `CALLGRIND_DUMP_STATS` writes the profiled window to `callgrind.<name>.out.1`, and the script annotated the (empty) final dump `callgrind.<name>.out`. Fixed in `scripts/annotate_profile.sh`.
+
+**Built**
+- `include/itch/lookahead.hpp` (prefetch look-ahead, fix 1 and 2), `Books::prefetch_order/prefetch_levels`, `OrderMap::prefetch`, `FlatMap::prefetch`; `OrderMap` storage moved from `std::vector` to an `mmap` with an optional `MADV_HUGEPAGE`; ablation policy `BlockScan` and variants `block`, `nostats`, `binsearch`, `flat` in `itch_bench`; `itch_book --all` and `--diff` now run behind the same look-ahead.
+- Tests: `test_lookahead` (6: order and count of prefetches, `U` new ref, depth 0, stop at a zero or impossible length, never reads past the end of the buffer (a mutation of the guard fails under ASan), a book fed through it equals one fed without), `test_scan` (3: all three level searches against a brute-force definition, lengths 0-40, both sides; two mutations of `BlockScan` fail it), `BlockScan` added to the typed `test_book` suite and to `test_differential` (1M operations), `FlatMap` already had its tests. `tests/check_hotpath_words.sh` ignores `= delete;`.
+- `scripts/run_bench.sh` (the V0-V6 matrix), `scripts/run_perf_steps.sh` (one JSON per optimisation step), `scripts/run_m4.sh` (all of M4 in order), `scripts/run_profile.sh` + `scripts/annotate_profile.sh` (callgrind and section timers), `scripts/build_perf.sh` (binaries side by side in `build-perf/`), `tools/plot_latency.py` (the key plot and the per-variant histogram CSVs), `tools/bench_table.py` (markdown tables from the JSON), `tools/cg_hot_lines.py`, `bench/micro_bench.cpp` (decode, three level searches, order map hot/cold/insert-erase), `bench/scan_probe.cpp` (distance of the level scan).
+
+**Commands** (host: `E=~/miniconda3/envs/quant`)
+```
+$E/bin/cmake --build build -j4 && $E/bin/ctest --test-dir build                 # 9 ctest entries pass
+ASAN_OPTIONS=detect_leaks=0 setarch -R $E/bin/ctest --test-dir build-san       # also pass (differential 165 s under ASan)
+PYTHONNOUSERSITE=1 $E/bin/python -m pytest tools                                # 9 pass
+scripts/build_perf.sh v0                  # before: the tree after the harness commit (fast = linear scan, no prefetch)
+scripts/build_perf.sh final HEAD          # after: git archive of commit 75651d1 (pfw binary added from the tree later)
+PYTHONNOUSERSITE=1 setsid nohup scripts/run_m4.sh 5 $E/bin/python > logs/run_m4.log 2>&1 &   # matrix, perf steps, micro, plot
+scripts/run_profile.sh v0 | p1 | final     # callgrind on core 9, section timers on core 2 (EXTRA="--lookahead 0" etc.)
+PYTHONNOUSERSITE=1 scripts/run_m2m3.sh build $E/bin/python                      # M2/M3 re-validation on the final code
+```
+`x2_write_prefetch.json` was re-run on its own afterwards (`bench_matrix.py` with `itch_bench_pfw_final`): the first pass failed because the binary had not been built yet (the matrix reports FAILED reps instead of stopping).
+
+**Results** (every figure below is printed by `python tools/bench_table.py <file>`)
+- Headline matrix `results/bench_full_day.json` (whole day, 368,366,634 messages, core 2, 5 interleaved reps, file 100% resident in every rep, 1-minute load at the start of the runs 13-28, medians, spread in brackets):
+
+  | Variant | M msg/s (wall) | Mean ns | p50 ns | p99 ns | p99.9 ns | Batch-64 p50 / p99 ns | RSS MB | Allocs after first add |
+  |---|---|---|---|---|---|---|---|---|
+  | V0 frame walk | 115.09 (110.98-121.10) | 8.7 | - | - | - | - | 67 | - |
+  | V1 parse only | 93.34 (92.88-95.04) | 10.7 | - | - | - | - | 67 | - |
+  | V2 `std::map` reference book | 3.88 (3.71-3.92) | 257.7 | 215.4 | 1554.5 | 2087.3 | 252.3 / 488.7 | 214 | 250,946,831 |
+  | V3 first version (`perf-v0`) | 12.23 (11.98-12.41) | 81.7 | 145.4 | 516.5 | 769.4 | - | 341 | 0 |
+  | **V4 final fast book** | **25.83 (24.98-26.12)** | **38.7** | **33.6** | **221.4** | **400.4** | **36.0 / 64.8** | 341 | **0** |
+  | V5 binary search over all levels | 20.97 (20.89-21.24) | 47.7 | 41.2 | 261.5 | 415.6 | - | 341 | 0 |
+  | V6 flat array indexed by ref | 18.71 (18.11-18.79) | 53.4 | 35.3 | 346.2 | 1569.7 | - | 3,906 | 0 |
+
+  All book variants end the day with 0 live orders, 0 error counters, 2 locked and 61 crossed while `T` (the M2 numbers) in every rep. Timer overhead (rdtsc+lfence pair, p50) 7.05 ns, TSC 3.686 GHz, included in every latency figure. V4 per type, p50 / p99 / p99.9 ns: A 32.0 / 187.7 / 387.9, F 38.5 / 300.0 / 604.4, E 29.8 / 192.6 / 358.1, C 29.8 / 181.8 / 357.0, X 29.8 / 186.1 / 384.1, D 34.7 / 218.7 / 386.3, U 58.1 / 288.7 / 458.5, other 33.6 / 226.3 / 2053.1. The maximum of a rep is 1-3 ms (a preemption or a page fault on the shared host).
+- The bullet's slots, from the file above: [N] 368.4 M messages; [X] median 33.6 ns per message (V4, includes the 7.05 ns timer pair); [Y] p99 221.4 ns; [Z] 25.8 M messages/s single thread (whole-day wall, page cache 100% resident, 14.2 s); allocations after the first add 0 in all 5 reps of every book variant except V2. Say "callgrind", not "perf". The numbers need the look-ahead caveat (Decision 30).
+- Two fixes helped, the whole day, before -> after (`results/perf/p1_p2_prefetch.json`): order-slot prefetch 12.11 -> 22.75 M msg/s (82.6 -> 44.0 ns; p50 145.9 -> 36.4, p99 519.8 -> 310.9); level-tail prefetch 22.75 -> 25.48 M msg/s (44.0 -> 39.3 ns; p99 310.9 -> 220.3, p99.9 564.3 -> 399.9). Failed or neutral: block scan 3-4% slower (`x1_block_scan.json`), write-intent prefetch 10.98 M msg/s, worse than no prefetch (`x2_write_prefetch.json`), 2 MiB pages within the spread (`x3_huge_pages.json`; the kernel gave 50 MB of the 201 MB table), bookkeeping off 5% faster but not adopted (`x4_validation_bookkeeping.json`). Details, hypotheses and the profile evidence are in `PERF_LOG.md`.
+- Profiles: `results/profile_v0.txt`, `profile_p1.txt`, `profile_final.txt` (callgrind, messages 200M-220M) and the `_sections.json` files (rdtsc section timers, 220M messages): the order map goes from 100.3 to 10.4 ns per call, the level code from 43.4 to 17.8 ns per call (timer overhead 7.05 ns per pair included).
+- `results/latency_hist.png` (V2 against V4, log-log, p50/p99/p99.9 lines of V4) and `results/latency_hist_V{2..6}_*.csv` (the rep whose p50 is closest to the median). `results/micro.json` (Google Benchmark, median of 5): decode 0.78 ns; level scan at the touch 0.24 ns linear, 0.89 block, 2.08 binary; 40 levels away 15.2 / 2.4 / 1.9 ns; hot map find 0.51 ns; cold map find 2.3 ns with or without prefetch (independent lookups overlap, so the micro-benchmark cannot see the effect); insert+erase 24.7 ns.
+- M1-M3 still pass on the final code: `scripts/run_m2m3.sh` again gives 34 ok and the same 2 known differences (AAPL created +8, peak live +6); `aapl_bbo.csv` identical for both books; differential first 50M and the whole day (every 1M, behind the look-ahead) equal; allocations after the first add 0; peak RSS 349 MB; whole-day pass 14.6 s. ASan/UBSan ctest and pytest pass.
+
+**Too good to be true? (checked)** 25.8 M msg/s is faster than the published 16-17 M msg/s of other projects, which ran on 2012-2019 CPUs. Reasons it is believable: this core is a 2024 5.7 GHz P-core; the walk and decode alone run at 93-115 M msg/s here; the same code without the look-ahead runs at 12.2 M msg/s (a normal figure); the book output is verified against the `std::map` reference and the independent Python book. Reasons to hedge: the look-ahead only works in a replay (Decision 30), and the p99 of 221 ns is far from the median.
+
+**For step 4**: README table numbers come from `python tools/bench_table.py results/bench_full_day.json`; the key plot is `results/latency_hist.png`; PERF_LOG.md has the "What didn't work" material (failed attempt 1 and 2, the neutral attempts, V5, V6, the micro-benchmark that cannot see the prefetch). V7 (charles-cooper) is not in this step.
+
 ## Problems
 
 - Download was slower than the spec probe (2.3 MB/s average against 6.8 MB/s); no retry needed, curl never failed.
@@ -125,3 +182,10 @@ Mutation checks (each applied to a header, tests rebuilt, then reverted): "erase
 - `pgrep -f scripts/run_m1.sh` inside an `until` loop matched its own shell, so a poll loop waited needlessly; use a pid or a results-file test instead.
 - ASan DEADLYSIGNAL on about half of the runs of sanitized binaries until they were run under `setarch -R` (Decision 27). Cost about 10 minutes.
 - The first plan to verify AAPL created/peak against the published numbers failed (+8, +6); needed a second independent implementation (6 min run) to be sure it is not our bug.
+- callgrind pointed at the level scan (15% of instructions, 37% of mispredicted branches) and the fix made things 3-4% slower: its branch predictor is not the CPU's, and it ignores prefetches and out-of-order overlap (PERF_LOG.md).
+- `prefetchw` (write intent) made the run slower than no prefetch at all (91 ns against 82 ns); the reason is unknown, there is no counter to ask (perf blocked).
+- Only two of the three required profile-driven fixes helped (Decision 33).
+- The first matrix of perf steps ran `x2_write_prefetch` with a binary that did not exist (the `itch_bench_pfw` target was added to CMake after `final` was built); re-run on its own.
+- `pgrep -f` inside a wait loop matched its own shell again (see step 1); a hung wait was killed and replaced by a check on the log.
+- The host's page cache never held the whole file for long (5-60% resident at times); `bench_matrix.py` tops it up with `cat` before every run when below 97%, and every committed rep started 100% resident.
+- A `git checkout` of a header to undo a failed experiment was refused by the permission layer (it would also have discarded the uncommitted block-scan work); the experiment was undone by editing the file instead.

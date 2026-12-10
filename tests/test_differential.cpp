@@ -102,7 +102,7 @@ TEST(DifferentialVariants, FlatArrayOrderIndexEqualsTheReference) {
   expect_exercised(r);
 }
 
-// Perf fix 1 (block scan over the last 8 levels, then binary search) likewise.
+// Failed attempt 1 (block scan over the last 8 levels, then binary search) likewise: kept as an ablation, so it stays tested.
 TEST(DifferentialVariants, BlockScanLevelsEqualTheReference) {
   RunResult r;
   EXPECT_EQ(run_feed<Books<BlockScan>>(9, 1000000, 0, r), "");

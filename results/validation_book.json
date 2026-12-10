@@ -239,7 +239,7 @@
     "kind": "check",
     "name": "all stocks: peak RSS <= 6 GB",
     "expected": "<= 6291456 kB",
-    "measured": 350100,
+    "measured": 349456,
     "ok": true
   },
   {

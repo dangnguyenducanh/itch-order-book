@@ -1,0 +1,85 @@
+# callgrind profile of 'p1': messages 200000000..220000000 of the day, fast book (--cache-sim=yes --branch-sim=yes).
+# Ir = instructions, D1mr/DLmr = L1 / last-level data read misses (simulated), Bcm/Bim = mispredicted conditional / indirect branches.
+# Inlined code is attributed to the file it came from, so BookRun rows are the dispatch and handlers inlined into the loop.
+# callgrind ignores prefetch instructions and has a simpler branch predictor than the CPU: read it for where instructions
+# and misses are, never for how many nanoseconds they cost (PERF_LOG.md has the timed results).
+Events shown:     Ir D1mr DLmr Bcm Bim
+Event sort order: Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+Thresholds:       97 0 0 0 0 0 0 0 0 0 0 0 0
+Include dirs:     
+User annotated:   
+Auto-annotation:  off
+
+--------------------------------------------------------------------------------
+Ir                     D1mr                DLmr                Bcm                 Bim                 
+--------------------------------------------------------------------------------
+5,372,740,622 (100.0%) 68,389,955 (100.0%) 24,950,267 (100.0%) 56,755,362 (100.0%) 10,474,585 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                   D1mr                DLmr                Bcm                 Bim                  file:function
+--------------------------------------------------------------------------------
+847,629,951 (15.78%)  8,358,866 (12.22%)    134,658 ( 0.54%) 23,900,314 (42.11%)          .           include/itch/book.hpp:itch::Books<itch::LinearScan, true, OrderMap >::add_order(itch::Books<itch::LinearScan, true, OrderMap >::Book&, unsigned shor
+750,241,372 (13.96%) 18,861,039 (27.58%)    599,667 ( 2.40%) 17,790,443 (31.35%)          .           include/itch/book.hpp:(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >::operator()(char const*, unsigned short)
+660,000,033 (12.28%)          1 ( 0.00%)          1 ( 0.00%)  1,404,158 ( 2.47%)          .           include/itch/lookahead.hpp:(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >::operator()(char const*, unsigned short)
+438,496,472 ( 8.16%)  7,778,653 (11.37%)  1,035,796 ( 4.15%)  2,548,349 ( 4.49%)          .           include/itch/order_map.hpp:(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >::operator()(char const*, unsigned short)
+399,404,192 ( 7.43%)          1 ( 0.00%)          1 ( 0.00%)          7 ( 0.00%)          .           src/itch_bench.cpp:(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >::operator()(char const*, unsigned short) [build-p
+370,173,140 ( 6.89%) 11,461,108 (16.76%) 11,188,617 (44.84%)  2,893,707 ( 5.10%)          .           include/itch/order_map.hpp:itch::Books<itch::LinearScan, true, OrderMap >::add_order(itch::Books<itch::LinearScan, true, OrderMap >::Book&, unsigned
+360,000,312 ( 6.70%)         18 ( 0.00%)         18 ( 0.00%)         38 ( 0.00%)          2 ( 0.00%)  include/itch/reader.hpp:int (anonymous namespace)::run<(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >, main::{lambd
+321,787,501 ( 5.99%)      6,982 ( 0.01%)          4 ( 0.00%)         11 ( 0.00%) 10,474,581 (100.0%)  include/itch/book_common.hpp:(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >::operator()(char const*, unsigned short
+300,041,984 ( 5.58%)  2,192,571 ( 3.21%)  2,107,116 ( 8.45%)  2,865,335 ( 5.05%)          .           include/itch/order_map.hpp:OrderMap::erase(itch::Order*) [build-perf/itch_bench_callgrind_p1]
+147,002,124 ( 2.74%)  4,180,847 ( 6.11%)     22,201 ( 0.09%)          .                   .           /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/stl_vector.h:(anonymous namespace)::BookRun<itch::Books<it
+140,000,005 ( 2.61%)          3 ( 0.00%)          3 ( 0.00%)          8 ( 0.00%)          .           src/itch_bench.cpp:int (anonymous namespace)::run<(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >, main::{lambda(itc
+125,171,356 ( 2.33%)  9,449,281 (13.82%)  9,448,502 (37.87%)          .                   .           include/itch/endian.hpp:(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >::operator()(char const*, unsigned short)
+ 86,287,924 ( 1.61%)     65,892 ( 0.10%)          2 ( 0.00%)  2,981,573 ( 5.25%)          .           ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 76,037,155 ( 1.42%)          0                   0                   4 ( 0.00%)          .           /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc:std::vector<itch::Level, std::allocator<itch::L
+ 68,031,409 ( 1.27%)  2,634,849 ( 3.85%)     14,135 ( 0.06%)          .                   .           /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/stl_vector.h:itch::Books<itch::LinearScan, true, OrderMap 
+ 60,000,000 ( 1.12%)         74 ( 0.00%)          .                   .                   .           include/itch/endian.hpp:int (anonymous namespace)::run<(anonymous namespace)::BookRun<itch::Books<itch::LinearScan, true, OrderMap > >, main::{lambd
+ 34,501,539 ( 0.64%)  1,056,895 ( 1.55%)    157,675 ( 0.63%)    381,839 ( 0.67%)          .           include/itch/order_map.hpp:OrderMap::find(unsigned long) [build-perf/itch_bench_callgrind_p1]
+ 34,106,225 ( 0.63%)    660,641 ( 0.97%)     40,945 ( 0.16%)    655,263 ( 1.15%)          .           include/itch/book.hpp:itch::Books<itch::LinearScan, true, OrderMap >::reduce(unsigned short, unsigned long, unsigned int)
+
+
+# Hot source lines (>= 1% of Ir, or >= 3% of DLmr or Bcm); columns Ir, D1mr, DLmr, Bcm:
+5,372,740,622 (100.0%) 68,389,955 (100.0%) 24,950,267 (100.0%) 56,755,362 (100.0%)  PROGRAM TOTALS
+847,629,951 (15.78%)  8,358,866 (12.22%)    134,658 ( 0.54%) 23,900,314 (42.11%)  include/itch/book.hpp:Books::add_order(Books::Book&, unsigned shor
+750,241,372 (13.96%) 18,861,039 (27.58%)    599,667 ( 2.40%) 17,790,443 (31.35%)  include/itch/book.hpp:(anonymous namespace)::BookRun<Books >::operator()(char const*, unsigned short)
+660,000,033 (12.28%)          1 ( 0.00%)          1 ( 0.00%)  1,404,158 ( 2.47%)  include/itch/lookahead.hpp:(anonymous namespace)::BookRun<Books >::operator()(char const*, unsigned short)
+438,496,472 ( 8.16%)  7,778,653 (11.37%)  1,035,796 ( 4.15%)  2,548,349 ( 4.49%)  include/itch/order_map.hpp:(anonymous namespace)::BookRun<Books >::operator()(char const*, unsigned short)
+399,404,192 ( 7.43%)          1 ( 0.00%)          1 ( 0.00%)          7 ( 0.00%)  src/itch_bench.cpp:(anonymous namespace)::BookRun<Books >::operator()(char const*, unsigned short) [build-p
+370,173,140 ( 6.89%) 11,461,108 (16.76%) 11,188,617 (44.84%)  2,893,707 ( 5.10%)  include/itch/order_map.hpp:Books::add_order(Books::Book&, unsigned
+360,000,312 ( 6.70%)         18 ( 0.00%)         18 ( 0.00%)         38 ( 0.00%)  include/itch/reader.hpp:int (anonymous namespace)::run<(anonymous namespace)::BookRun<Books >, main::{lambd
+321,787,501 ( 5.99%)      6,982 ( 0.01%)          4 ( 0.00%)         11 ( 0.00%)  include/itch/book_common.hpp:(anonymous namespace)::BookRun<Books >::operator()(char const*, unsigned short
+300,041,984 ( 5.58%)  2,192,571 ( 3.21%)  2,107,116 ( 8.45%)  2,865,335 ( 5.05%)  include/itch/order_map.hpp:OrderMap::erase(itch::Order*) [build-perf/itch_bench_callgrind_p1]
+140,000,005 ( 2.61%)          3 ( 0.00%)          3 ( 0.00%)          8 ( 0.00%)  src/itch_bench.cpp:int (anonymous namespace)::run<(anonymous namespace)::BookRun<Books >, main::{lambda(itc
+ 86,287,924 ( 1.61%)     65,892 ( 0.10%)          2 ( 0.00%)  2,981,573 ( 5.25%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+
+-- Auto-annotated source: src/itch_bench.cpp
+ 80,000,002 ( 1.49%) 2 ( 0.00%) 2 ( 0.00%) 8 ( 0.00%)      const auto t0 = clk::now();
+4,812,739,630 (89.58%) 68,389,833 (100.0%) 24,950,219 (100.0%) 56,755,306 (100.0%)  => src/itch_bench.cpp:(anonymous namespace)::BookRun<Books >::operator()(char const*, unsigned short) (20
+
+-- Auto-annotated source: /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/stl_vector.h
+136,783,820 ( 2.55%)    34,206 ( 0.05%)      2 ( 0.00%) 2,085,010 ( 3.67%)  => /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc:std::vector<itch::Level, std::allocator<itch::Leve
+ 90,029,590 ( 1.68%)   139,946 ( 0.20%)      1 ( 0.00%) 1,960,381 ( 3.45%)  => /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc:std::vector<itch::Level, std::allocator<itch::Leve
+
+-- Auto-annotated source: include/itch/book_common.hpp
+159,999,973 ( 2.98%) 6,937 ( 0.01%) 2 ( 0.00%) 7 ( 0.00%)    switch (t) {
+ 65,122,864 ( 1.21%) 1,471,760 ( 2.15%) 239,299 ( 0.96%) 925,752 ( 1.63%)  => include/itch/order_map.hpp:Books::reduce(unsigned short, unsigned long, unsigned int) (595,840x)
+
+-- Auto-annotated source: /home/aiface/miniconda3/envs/quant/lib/gcc/x86_64-conda-linux-gnu/13.4.0/include/c++/bits/vector.tcc
+
+-- Auto-annotated source: include/itch/book.hpp
+570,673,412 (10.62%) 14,379,744 (21.03%) 378,816 ( 1.52%) 21,031,182 (37.06%)      while (i > 0 && (kBid ? v[i - 1].price > price : v[i - 1].price < price)) --i;
+1,151,580,484 (21.43%) 20,859,190 (30.50%) 9,875,666 (39.58%) 24,113,958 (42.49%)  => include/itch/book.hpp:Books::add_order(Books::Book&, unsigned 
+302,527,382 ( 5.63%)  1,949,867 ( 2.85%) 1,462,931 ( 5.86%)  4,765,073 ( 8.40%)  => include/itch/book.hpp:Books::add_order(Books::Book&, unsigned sh
+119,631,124 ( 2.23%)  1,383,913 ( 2.02%)   5,442 ( 0.02%)    144,469 ( 0.25%)    void end_order(Book& b) {
+300,041,984 ( 5.58%)  2,192,571 ( 3.21%) 2,107,116 ( 8.45%)  2,865,335 ( 5.05%)  => include/itch/order_map.hpp:OrderMap::erase(itch::Order*) (10,202,135x)
+
+-- Auto-annotated source: include/itch/endian.hpp
+
+-- Auto-annotated source: include/itch/reader.hpp
+
+-- Auto-annotated source: include/itch/lookahead.hpp
+120,000,006 ( 2.23%) 1 ( 0.00%) 1 ( 0.00%)         3 ( 0.00%)    template <class B>
+
+-- Auto-annotated source: include/itch/order_map.hpp
+ 69,132,405 ( 1.29%)  2,262,354 ( 3.31%)  2,174,810 ( 8.72%) 2,947,707 ( 5.19%)        if (slots_[j].ref == kEmptyRef) break;
+5,188,518,549 (96.57%) 67,423,003 (98.59%) 24,947,417 (99.99%) 52,709,971 (92.87%)  events annotated

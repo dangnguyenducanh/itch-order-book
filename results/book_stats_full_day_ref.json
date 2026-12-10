@@ -3,9 +3,9 @@
   "book": "ref",
   "messages_processed": 368366634,
   "bytes": 11245883092,
-  "wall_s": 183.305,
-  "load_avg_at_end": "35.37 35.64 35.06",
-  "peak_rss_kb": 218064,
+  "wall_s": 96.0777,
+  "load_avg_at_end": "12.81 12.44 15.24",
+  "peak_rss_kb": 219240,
   "map_bits": 23,
   "level_reserve": 4096,
   "allocations": {

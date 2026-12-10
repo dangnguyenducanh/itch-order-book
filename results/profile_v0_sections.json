@@ -1,0 +1,54 @@
+{
+  "variant": "fast",
+  "mode": "throughput",
+  "file": "data/01302019.NASDAQ_ITCH50",
+  "limit": 220000000,
+  "messages": 220000000,
+  "bytes": 6697051320,
+  "wall_s": 63.1407,
+  "populate_s": 0.250343,
+  "compute_s": 62.8904,
+  "msgs_per_s_wall": 3.48428e+06,
+  "msgs_per_s_compute": 3.49815e+06,
+  "ns_per_msg_wall": 287.003,
+  "ns_per_msg_compute": 285.865,
+  "peak_rss_kb": 348944,
+  "nivcsw": 26153,
+  "nvcsw": 1,
+  "minor_faults": 173340,
+  "major_faults": 0,
+  "load_avg_start": "29.08 23.40 17.61",
+  "load_avg_end": "29.74 25.01 18.58",
+  "file_resident_pct_start": 59.8444,
+  "map_bits": 23,
+  "level_reserve": 4096,
+  "allocations": {
+    "total_at_end": 17434,
+    "first_add_seen": true,
+    "after_first_add": 0
+  },
+  "book_check": {
+    "live_orders_at_end": 1619078,
+    "error_counters_sum": 0,
+    "unknown_ref": 0,
+    "locked_while_T": 2,
+    "crossed_while_T": 61
+  },
+  "section_dispatch_total": {
+    "calls": 220000000,
+    "ticks": 219581787894,
+    "ns_per_call": 270.766
+  },
+  "section_order_map": {
+    "calls": 348389917,
+    "ticks": 128777689902,
+    "ns_per_call": 100.276
+  },
+  "section_price_levels": {
+    "calls": 234173477,
+    "ticks": 37478893876,
+    "ns_per_call": 43.418
+  },
+  "section_pair_overhead_ticks": 26,
+  "section_pair_overhead_ns": 7.05332
+}

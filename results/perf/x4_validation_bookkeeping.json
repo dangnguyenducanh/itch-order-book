@@ -1,0 +1,785 @@
+{
+ "core": "2",
+ "data": "data/01302019.NASDAQ_ITCH50",
+ "finished": "2026-12-10 06:56:43",
+ "limit": 0,
+ "note": "interleaved reps; medians over the reps that ran",
+ "reps_requested": 5,
+ "runs": {
+  "with_bookkeeping/throughput": {
+   "config": {
+    "binary": "build-perf/itch_bench_final",
+    "extra": "",
+    "mode": "throughput",
+    "name": "with_bookkeeping",
+    "variant": "fast"
+   },
+   "n_ok": 5,
+   "reps": [
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 61,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 2,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 13.9542,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 18.59,
+     "load1_start": 16.0,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242959,
+     "msgs_per_s_compute": 26398200.0,
+     "msgs_per_s_wall": 25526500.0,
+     "nivcsw": 744,
+     "ns_per_msg_compute": 37.8814,
+     "ns_per_msg_wall": 39.1749,
+     "nvcsw": 356,
+     "peak_rss_kb": 349368,
+     "populate_s": 0.476496,
+     "rep": 1,
+     "wall_s": 14.4307
+    },
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 61,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 2,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 13.8932,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 18.3,
+     "load1_start": 17.89,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242642,
+     "msgs_per_s_compute": 26514100.0,
+     "msgs_per_s_wall": 25636700.0,
+     "nivcsw": 428,
+     "ns_per_msg_compute": 37.7158,
+     "ns_per_msg_wall": 39.0066,
+     "nvcsw": 49,
+     "peak_rss_kb": 349360,
+     "populate_s": 0.475488,
+     "rep": 2,
+     "wall_s": 14.3687
+    },
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 61,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 2,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 13.7741,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 17.2,
+     "load1_start": 18.79,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242714,
+     "msgs_per_s_compute": 26743400.0,
+     "msgs_per_s_wall": 25852700.0,
+     "nivcsw": 300,
+     "ns_per_msg_compute": 37.3924,
+     "ns_per_msg_wall": 38.6807,
+     "nvcsw": 115,
+     "peak_rss_kb": 349368,
+     "populate_s": 0.474561,
+     "rep": 3,
+     "wall_s": 14.2487
+    },
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 61,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 2,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 13.7643,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 15.51,
+     "load1_start": 15.72,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242618,
+     "msgs_per_s_compute": 26762400.0,
+     "msgs_per_s_wall": 25874400.0,
+     "nivcsw": 407,
+     "ns_per_msg_compute": 37.3658,
+     "ns_per_msg_wall": 38.6482,
+     "nvcsw": 20,
+     "peak_rss_kb": 349328,
+     "populate_s": 0.472389,
+     "rep": 4,
+     "wall_s": 14.2367
+    },
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 61,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 2,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 13.6679,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 12.64,
+     "load1_start": 14.06,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242593,
+     "msgs_per_s_compute": 26951100.0,
+     "msgs_per_s_wall": 26049100.0,
+     "nivcsw": 424,
+     "ns_per_msg_compute": 37.1042,
+     "ns_per_msg_wall": 38.389,
+     "nvcsw": 0,
+     "peak_rss_kb": 349344,
+     "populate_s": 0.473282,
+     "rep": 5,
+     "wall_s": 14.1412
+    }
+   ],
+   "summary": {
+    "allocations.after_first_add": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "allocations.first_add_seen": {
+     "max": 1,
+     "median": 1,
+     "min": 1,
+     "n": 5
+    },
+    "allocations.total_at_end": {
+     "max": 17433,
+     "median": 17433,
+     "min": 17433,
+     "n": 5
+    },
+    "anon_huge_kb": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "book_check.crossed_while_T": {
+     "max": 61,
+     "median": 61,
+     "min": 61,
+     "n": 5
+    },
+    "book_check.error_counters_sum": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "book_check.live_orders_at_end": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "book_check.locked_while_T": {
+     "max": 2,
+     "median": 2,
+     "min": 2,
+     "n": 5
+    },
+    "book_check.unknown_ref": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "bytes": {
+     "max": 11245883092,
+     "median": 11245883092,
+     "min": 11245883092,
+     "n": 5
+    },
+    "compute_s": {
+     "max": 13.9542,
+     "median": 13.7741,
+     "min": 13.6679,
+     "n": 5
+    },
+    "file_resident_pct_start": {
+     "max": 100,
+     "median": 100,
+     "min": 100,
+     "n": 5
+    },
+    "huge_pages_requested": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "level_prefetch": {
+     "max": 1,
+     "median": 1,
+     "min": 1,
+     "n": 5
+    },
+    "level_reserve": {
+     "max": 4096,
+     "median": 4096,
+     "min": 4096,
+     "n": 5
+    },
+    "limit": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "load1_end": {
+     "max": 18.59,
+     "median": 17.2,
+     "min": 12.64,
+     "n": 5
+    },
+    "load1_start": {
+     "max": 18.79,
+     "median": 16.0,
+     "min": 14.06,
+     "n": 5
+    },
+    "lookahead": {
+     "max": 8,
+     "median": 8,
+     "min": 8,
+     "n": 5
+    },
+    "major_faults": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "map_bits": {
+     "max": 23,
+     "median": 23,
+     "min": 23,
+     "n": 5
+    },
+    "messages": {
+     "max": 368366634,
+     "median": 368366634,
+     "min": 368366634,
+     "n": 5
+    },
+    "minor_faults": {
+     "max": 242959,
+     "median": 242642,
+     "min": 242593,
+     "n": 5
+    },
+    "msgs_per_s_compute": {
+     "max": 26951100.0,
+     "median": 26743400.0,
+     "min": 26398200.0,
+     "n": 5
+    },
+    "msgs_per_s_wall": {
+     "max": 26049100.0,
+     "median": 25852700.0,
+     "min": 25526500.0,
+     "n": 5
+    },
+    "nivcsw": {
+     "max": 744,
+     "median": 424,
+     "min": 300,
+     "n": 5
+    },
+    "ns_per_msg_compute": {
+     "max": 37.8814,
+     "median": 37.3924,
+     "min": 37.1042,
+     "n": 5
+    },
+    "ns_per_msg_wall": {
+     "max": 39.1749,
+     "median": 38.6807,
+     "min": 38.389,
+     "n": 5
+    },
+    "nvcsw": {
+     "max": 356,
+     "median": 49,
+     "min": 0,
+     "n": 5
+    },
+    "peak_rss_kb": {
+     "max": 349368,
+     "median": 349360,
+     "min": 349328,
+     "n": 5
+    },
+    "populate_s": {
+     "max": 0.476496,
+     "median": 0.474561,
+     "min": 0.472389,
+     "n": 5
+    },
+    "rep": {
+     "max": 5,
+     "median": 3,
+     "min": 1,
+     "n": 5
+    },
+    "wall_s": {
+     "max": 14.4307,
+     "median": 14.2487,
+     "min": 14.1412,
+     "n": 5
+    }
+   }
+  },
+  "without_bookkeeping/throughput": {
+   "config": {
+    "binary": "build-perf/itch_bench_final",
+    "extra": "",
+    "mode": "throughput",
+    "name": "without_bookkeeping",
+    "variant": "nostats"
+   },
+   "n_ok": 5,
+   "reps": [
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 0,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 0,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 13.0747,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 17.89,
+     "load1_start": 18.59,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242592,
+     "msgs_per_s_compute": 28173900.0,
+     "msgs_per_s_wall": 27188700.0,
+     "nivcsw": 343,
+     "ns_per_msg_compute": 35.4938,
+     "ns_per_msg_wall": 36.78,
+     "nvcsw": 0,
+     "peak_rss_kb": 349348,
+     "populate_s": 0.473788,
+     "rep": 1,
+     "wall_s": 13.5485
+    },
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 0,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 0,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 12.9373,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 18.79,
+     "load1_start": 18.3,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242595,
+     "msgs_per_s_compute": 28473200.0,
+     "msgs_per_s_wall": 27472400.0,
+     "nivcsw": 286,
+     "ns_per_msg_compute": 35.1207,
+     "ns_per_msg_wall": 36.4001,
+     "nvcsw": 0,
+     "peak_rss_kb": 349364,
+     "populate_s": 0.471293,
+     "rep": 2,
+     "wall_s": 13.4086
+    },
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 0,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 0,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 13.1641,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 15.78,
+     "load1_start": 17.2,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242594,
+     "msgs_per_s_compute": 27982600.0,
+     "msgs_per_s_wall": 27008500.0,
+     "nivcsw": 397,
+     "ns_per_msg_compute": 35.7364,
+     "ns_per_msg_wall": 37.0253,
+     "nvcsw": 0,
+     "peak_rss_kb": 349360,
+     "populate_s": 0.474783,
+     "rep": 3,
+     "wall_s": 13.6389
+    },
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 0,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 0,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 13.035,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 14.06,
+     "load1_start": 14.9,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242597,
+     "msgs_per_s_compute": 28259900.0,
+     "msgs_per_s_wall": 27272400.0,
+     "nivcsw": 256,
+     "ns_per_msg_compute": 35.3858,
+     "ns_per_msg_wall": 36.6671,
+     "nvcsw": 0,
+     "peak_rss_kb": 349364,
+     "populate_s": 0.471972,
+     "rep": 4,
+     "wall_s": 13.5069
+    },
+    {
+     "allocations.after_first_add": 0,
+     "allocations.first_add_seen": 1,
+     "allocations.total_at_end": 17433,
+     "anon_huge_kb": 0,
+     "book_check.crossed_while_T": 0,
+     "book_check.error_counters_sum": 0,
+     "book_check.live_orders_at_end": 0,
+     "book_check.locked_while_T": 0,
+     "book_check.unknown_ref": 0,
+     "bytes": 11245883092,
+     "compute_s": 13.1386,
+     "file_resident_pct_start": 100,
+     "huge_pages_requested": 0,
+     "level_prefetch": 1,
+     "level_reserve": 4096,
+     "limit": 0,
+     "load1_end": 12.16,
+     "load1_start": 12.64,
+     "lookahead": 8,
+     "major_faults": 0,
+     "map_bits": 23,
+     "messages": 368366634,
+     "minor_faults": 242670,
+     "msgs_per_s_compute": 28036900.0,
+     "msgs_per_s_wall": 27060300.0,
+     "nivcsw": 478,
+     "ns_per_msg_compute": 35.6673,
+     "ns_per_msg_wall": 36.9545,
+     "nvcsw": 75,
+     "peak_rss_kb": 349360,
+     "populate_s": 0.474163,
+     "rep": 5,
+     "wall_s": 13.6128
+    }
+   ],
+   "summary": {
+    "allocations.after_first_add": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "allocations.first_add_seen": {
+     "max": 1,
+     "median": 1,
+     "min": 1,
+     "n": 5
+    },
+    "allocations.total_at_end": {
+     "max": 17433,
+     "median": 17433,
+     "min": 17433,
+     "n": 5
+    },
+    "anon_huge_kb": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "book_check.crossed_while_T": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "book_check.error_counters_sum": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "book_check.live_orders_at_end": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "book_check.locked_while_T": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "book_check.unknown_ref": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "bytes": {
+     "max": 11245883092,
+     "median": 11245883092,
+     "min": 11245883092,
+     "n": 5
+    },
+    "compute_s": {
+     "max": 13.1641,
+     "median": 13.0747,
+     "min": 12.9373,
+     "n": 5
+    },
+    "file_resident_pct_start": {
+     "max": 100,
+     "median": 100,
+     "min": 100,
+     "n": 5
+    },
+    "huge_pages_requested": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "level_prefetch": {
+     "max": 1,
+     "median": 1,
+     "min": 1,
+     "n": 5
+    },
+    "level_reserve": {
+     "max": 4096,
+     "median": 4096,
+     "min": 4096,
+     "n": 5
+    },
+    "limit": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "load1_end": {
+     "max": 18.79,
+     "median": 15.78,
+     "min": 12.16,
+     "n": 5
+    },
+    "load1_start": {
+     "max": 18.59,
+     "median": 17.2,
+     "min": 12.64,
+     "n": 5
+    },
+    "lookahead": {
+     "max": 8,
+     "median": 8,
+     "min": 8,
+     "n": 5
+    },
+    "major_faults": {
+     "max": 0,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "map_bits": {
+     "max": 23,
+     "median": 23,
+     "min": 23,
+     "n": 5
+    },
+    "messages": {
+     "max": 368366634,
+     "median": 368366634,
+     "min": 368366634,
+     "n": 5
+    },
+    "minor_faults": {
+     "max": 242670,
+     "median": 242595,
+     "min": 242592,
+     "n": 5
+    },
+    "msgs_per_s_compute": {
+     "max": 28473200.0,
+     "median": 28173900.0,
+     "min": 27982600.0,
+     "n": 5
+    },
+    "msgs_per_s_wall": {
+     "max": 27472400.0,
+     "median": 27188700.0,
+     "min": 27008500.0,
+     "n": 5
+    },
+    "nivcsw": {
+     "max": 478,
+     "median": 343,
+     "min": 256,
+     "n": 5
+    },
+    "ns_per_msg_compute": {
+     "max": 35.7364,
+     "median": 35.4938,
+     "min": 35.1207,
+     "n": 5
+    },
+    "ns_per_msg_wall": {
+     "max": 37.0253,
+     "median": 36.78,
+     "min": 36.4001,
+     "n": 5
+    },
+    "nvcsw": {
+     "max": 75,
+     "median": 0,
+     "min": 0,
+     "n": 5
+    },
+    "peak_rss_kb": {
+     "max": 349364,
+     "median": 349360,
+     "min": 349348,
+     "n": 5
+    },
+    "populate_s": {
+     "max": 0.474783,
+     "median": 0.473788,
+     "min": 0.471293,
+     "n": 5
+    },
+    "rep": {
+     "max": 5,
+     "median": 3,
+     "min": 1,
+     "n": 5
+    },
+    "wall_s": {
+     "max": 13.6389,
+     "median": 13.5485,
+     "min": 13.4086,
+     "n": 5
+    }
+   }
+  }
+ },
+ "started": "2026-12-10 06:54:19"
+}

@@ -117,3 +117,6 @@ add_test(NAME hotpath_words COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hotp
 
 add_executable(micro_bench bench/micro_bench.cpp)
 target_link_libraries(micro_bench PRIVATE itch_core benchmark::benchmark benchmark::benchmark_main)
+
+add_executable(scan_probe bench/scan_probe.cpp)
+target_link_libraries(scan_probe PRIVATE itch_core)

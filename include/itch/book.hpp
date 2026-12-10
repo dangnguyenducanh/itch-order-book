@@ -60,7 +60,9 @@ struct BinarySearch {
   }
 };
 
-// Perf fix 1 (PERF_LOG.md): count the last 8 levels at once, then binary search only if all 8 are better than the price.
+// Failed attempt 1 (PERF_LOG.md): count the last 8 levels at once, then binary search only if all 8 are better than the price.
+// It measured no faster than LinearScan (slower before the prefetch, equal after), so LinearScan stays the default. The
+// text below is why it looked right on the callgrind profile.
 //
 // Why: the callgrind profile put the LinearScan loop at 15% of all instructions, 37% of the mispredicted conditional
 // branches and 21% of the L1 data misses. The distance from the touch has a long tail (44% of scans stop at the
@@ -133,7 +135,7 @@ class Books {
     b.ask.reserve(reserve_);
   }
 
-  // Software prefetch (perf fix 2): the caller knows a few messages ahead which order ref a message will touch.
+  // Software prefetch (perf fix 1): the caller knows a few messages ahead which order ref a message will touch.
   void prefetch_order(uint64_t ref) const { map_.prefetch(ref); }
 
   // Same idea for the price levels: the lines that hold the best (last) levels of both sides of the stock's book.

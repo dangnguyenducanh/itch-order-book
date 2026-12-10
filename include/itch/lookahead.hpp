@@ -1,5 +1,5 @@
 #pragma once
-// Software prefetch of the order slot a few messages ahead of the one being handled (perf fix 2, PERF_LOG.md).
+// Software prefetch of the order slot a few messages ahead of the one being handled (perf fix 1, PERF_LOG.md).
 //
 // Why: the callgrind profile showed that almost every Add Order (A, F, U) misses the last-level cache once, in the
 // order map: the ref is hashed to a random slot of a 201 MB table (45% of all simulated LL read misses, on one line).
